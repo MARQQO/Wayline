@@ -14,8 +14,12 @@ jobs:
 
       - name: Unpack ZIP if present
         run: |
-          if [ -f WaylineArrows_AndroidProject.zip ]; then
-            unzip -o WaylineArrows_AndroidProject.zip
+          for z in *.zip; do
+            if [ -f "$z" ]; then
+              unzip -o "$z"
+            fi
+          done
+          if [ -d WaylineArrows_AndroidProject ]; then
             cp -rf WaylineArrows_AndroidProject/. .
           fi
 
