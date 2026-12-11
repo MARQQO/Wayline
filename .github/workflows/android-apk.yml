@@ -23,6 +23,7 @@ jobs:
             cp -rf WaylineArrows_AndroidProject/. .
           fi
           python3 -c 'p="app/src/main/java/com/wayline/arrows/engine/ArrowEngine.kt"; s=chr(92); t=open(p).read().replace(f"\"{s}\"", f"\"{s}{s}\""); open(p,"w").write(t)'
+          python3 -c 'p="app/src/main/java/com/wayline/arrows/ui/components/ArrowBoardCanvas.kt"; t=open(p).read().replace("(cell * 0.14f).coerceIn(2.6f, 8.2f)", "(cell * 0.155f).coerceAtLeast(4.5f)").replace("(cell * 0.31f).coerceIn(5.8f, 16.5f)", "(cell * 0.46f).coerceAtLeast(12f)").replace("headSize * 0.50f", "headSize * 0.54f").replace("headSize * 0.42f", "headSize * 0.48f"); open(p,"w").write(t)'
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
