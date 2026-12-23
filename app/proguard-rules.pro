@@ -1,0 +1,4 @@
+-keepattributes *Annotation*
+-keepclassmembers class com.wayline.arrows.model.** { *; }
+-keep class com.wayline.arrows.engine.NativeEngine { *; }
+-keepclassmembers class com.wayline.arrows.engine.** { *; }
