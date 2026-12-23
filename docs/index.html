@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en" data-theme="parchment">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wayline Arrows — 1,000 Sculpted Arrow Escape Levels &amp; C++20 Puzzle Game for Android</title>
+  <meta name="description" content="Play Wayline Arrows v4.0 — a minimalist Android arrow-escape puzzle game featuring 1,000 sculpted swarm levels, a native C++20 NDK engine, and 39 distinct obstacles unlocked by Level 50. Free, offline, zero ads.">
+  <meta name="keywords" content="Wayline Arrows, arrow escape puzzle, Android puzzle game, Kotlin Jetpack Compose game, C++20 NDK game, minimalist puzzle app, free offline Android game">
+  <meta name="author" content="MARQQO">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://marqqo.github.io/Wayline/">
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Wayline Arrows">
+  <meta property="og:title" content="Wayline Arrows — 1,000 Sculpted Arrow Escape Levels">
+  <meta property="og:description" content="Minimalist Android arrow-escape puzzle game powered by a native C++20 NDK engine with 39 unique obstacles unlocked in the first 50 levels.">
+  <meta property="og:url" content="https://marqqo.github.io/Wayline/">
+  <meta property="og:image" content="https://marqqo.github.io/Wayline/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Wayline Arrows — 1,000 Sculpted Arrow Escape Levels">
+  <meta name="twitter:description" content="Free offline Android puzzle game with 1,000 swarm levels, C++20 engine, and 39 obstacles unlocked by Level 50.">
+  <meta name="twitter:image" content="https://marqqo.github.io/Wayline/assets/og-image.png">
+
+  <meta name="theme-color" content="#FAF3E8">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="apple-touch-icon" href="assets/icon-512.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- Structured Data for Google Rich Results -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Wayline Arrows",
+    "alternateName": "Wayline",
+    "description": "A minimalist architectural arrow-escape puzzle game for Android featuring 1,000 sculpted swarm levels, a native C++20 NDK simulation and generation engine, and 39 distinct obstacles unlocked progressively by Level 50.",
+    "url": "https://marqqo.github.io/Wayline/",
+    "image": "https://marqqo.github.io/Wayline/assets/og-image.png",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "Android 8.0+",
+    "softwareVersion": "4.0.0",
+    "genre": ["Puzzle", "Logic", "Minimalist"],
+    "playMode": "SinglePlayer",
+    "inLanguage": "en",
+    "isAccessibleForFree": true,
+    "author": {
+      "@type": "Person",
+      "name": "MARQQO",
+      "url": "https://github.com/MARQQO"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "downloadUrl": "https://github.com/MARQQO/Wayline/releases/download/v4.0.0/WaylineArrows-v4.0.0-debug.apk"
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is Wayline Arrows free and playable offline?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Wayline Arrows v4.0 is completely free, open source, ad-free, and runs 100% offline with all 1,000 levels and daily challenges stored locally on your device."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How many levels and obstacles are in Wayline Arrows?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Wayline Arrows features 1,000 handcrafted and procedurally sculpted swarm levels, 60 daily challenges, and 39 distinct obstacles across 6 families. Every single obstacle unlocks between Level 1 and Level 48."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does Wayline Arrows use C++20 for harder levels?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Levels 501 through 1,000 reach up to 30×30 grids with dense interlocking ribbons and stateful obstacles. A native C++20 engine compiled with Android NDK handles flat-grid raycasting, cycle detection, hint solving, solvability verification, and instant live swarm generation."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Wayline Arrows collect any personal data?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Wayline Arrows collects zero analytics, ads, or personal information. Your stars, progress, theme, and saved games stay solely on your Android device."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="./">
+        <img src="assets/icon-512.png" alt="Wayline Arrows icon" width="32" height="32">
+        <span>WAYLINE</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#levels">1,000 Levels</a>
+        <a href="obstacles.html">39 Obstacles</a>
+        <a href="#faq">FAQ</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="theme-btn" id="theme-toggle-nav" type="button" data-theme-toggle aria-label="Cycle theme">Theme: Parchment</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <p class="hero-eyebrow">Android v4.0 · Open Source · Offline</p>
+          <h1>Sculpted arrow escape, engineered to 1,000 levels.</h1>
+          <p class="hero-lead">
+            Untangle sinuous arrow swarms across 48 architectural silhouettes. Bend rays through mirrors, wormholes, phase gates, and gravity sinks powered by a native C++20 engine.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" id="download-apk-btn" href="https://github.com/MARQQO/Wayline/releases/download/v4.0.0/WaylineArrows-v4.0.0-debug.apk">
+              Download APK (v4.0.0)
+            </a>
+            <a class="btn btn-secondary" id="view-github-btn" href="https://github.com/MARQQO/Wayline" target="_blank" rel="noopener">
+              View Source on GitHub
+            </a>
+          </div>
+          <div class="hero-meta">
+            <div class="stat-item">
+              <strong>1,000</strong>
+              <span>Verified Swarm Levels</span>
+            </div>
+            <div class="stat-item">
+              <strong>39</strong>
+              <span>Obstacles by Lv 50</span>
+            </div>
+            <div class="stat-item">
+              <strong>C++20</strong>
+              <span>Native NDK Engine</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="demo-shell" aria-label="Interactive Wayline Arrows mini puzzle">
+          <div class="demo-top">
+            <span>Try it live · 7×7 Mini Board</span>
+            <span>Mirrors &amp; Void Hole</span>
+          </div>
+          <div class="demo-canvas-wrap">
+            <canvas id="wayline-demo" aria-label="Playable arrow escape puzzle canvas"></canvas>
+          </div>
+          <div class="demo-footer">
+            <span id="demo-status">9 arrows left — tap any clear arrow</span>
+            <button class="link-btn" id="demo-reset" type="button">Reset Board</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>Built like a puzzle box, tuned for mobile flow.</h2>
+          <p>Every board is carved by multi-flow ribbon algorithms and checked by a state-aware C++20 forward-replay solver so every move is sharp, fair, and deeply readable.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-index">01 / SCULPTED SWARMS</div>
+            <h3>48 Silhouettes, 6 Flow Weavers</h3>
+            <p>Arrows wind into mandalas, crowns, hourglasses, anchors, dragon coils, pyramids, and rose windows using concentric, spiral, bilateral mirror, and braided S-curve ribbons.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-index">02 / NATIVE PERFORMANCE</div>
+            <h3>C++20 Engine + Live Generator</h3>
+            <p>Compiled via Android NDK 26.1 &amp; CMake for arm64-v8a, armeabi-v7a, and x86_64. Handles dense 30×30 raycasting, smart hints, and generates endless C++ Swarm challenges live.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-index">03 / TACTILE FEEL</div>
+            <h3>Kinematics &amp; Eye Comfort</h3>
+            <p>Radial swarm entrances, neighbor recoil ripples, beveled ribbon paths, wormhole-split warps, obstacle particle bursts, Undo, combo chimes, and three calm paper themes.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="showcase">
+      <div class="container">
+        <div class="section-head">
+          <h2>Actual generated levels from 8×8 to 30×30.</h2>
+          <p>Rendered directly from the verified <code>levels.json</code> campaign generated by our C++20 swarm synthesizer.</p>
+        </div>
+        <figure class="preview-frame" style="margin:0;">
+          <img src="assets/swarm-preview.png" alt="Preview of Wayline Arrows v4.0 sculpted swarm levels including Level 1 Mandala, Level 50 Crown, Level 400 Hourglass, Level 700 Anchor, Level 750 Dragon Coil, and Level 1000 Sacred Mandala" width="1680" height="840" loading="lazy">
+          <figcaption class="preview-caption">
+            <span>Levels 1 · 10 · 50 · 100 · 400 · 700 · 750 · 1,000</span>
+            <span>100% forward-replay verified solvable · zero overlaps</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="levels">
+      <div class="container">
+        <div class="section-head">
+          <h2>Five progression tiers from first mirror to Apex Citadel.</h2>
+          <p>All 39 obstacle mechanics unlock within the opening 50 levels so you spend the remaining 950 mastering deep combinations.</p>
+        </div>
+        <div class="tiers-list">
+          <div class="tier-row">
+            <div class="tier-range">Levels 1 – 50</div>
+            <div class="tier-desc"><strong>Mastery Tier</strong><span>Guided onboarding unlocking all 39 obstacles across 6 mechanic families, ending in the Sovereign Crown Finale.</span></div>
+            <div class="tier-grid">8×8 → 17×17</div>
+          </div>
+          <div class="tier-row">
+            <div class="tier-range">Levels 51 – 200</div>
+            <div class="tier-desc"><strong>Swarm Tier</strong><span>Sculpted silhouettes layering mirrors, paired wormholes, switches, keys, and countdown seals.</span></div>
+            <div class="tier-grid">14×14 → 18×18</div>
+          </div>
+          <div class="tier-row">
+            <div class="tier-range">Levels 201 – 500</div>
+            <div class="tier-desc"><strong>Labyrinth Tier</strong><span>Deeper sinuous corridors, bilateral symmetry traps, and multi-stage lock chains.</span></div>
+            <div class="tier-grid">17×17 → 24×24</div>
+          </div>
+          <div class="tier-row">
+            <div class="tier-range">Levels 501 – 750</div>
+            <div class="tier-desc"><strong>Grand C++ Tier</strong><span>Native C++20 raycasting &amp; solver tier with dense braided swarms and rotating dials.</span></div>
+            <div class="tier-grid">20×20 → 26×26</div>
+          </div>
+          <div class="tier-row">
+            <div class="tier-range">Levels 751 – 1,000</div>
+            <div class="tier-desc"><strong>Apex C++ Citadel</strong><span>Peak density mandalas, dragon coils, and pyramid vaults with up to 300% pinch-zoom and segment hit testing.</span></div>
+            <div class="tier-grid">23×23 → 30×30</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="obstacles">
+      <div class="container">
+        <div class="section-head">
+          <h2>39 distinct obstacles across 6 families.</h2>
+          <p>Tap any obstacle tile inside the app to inspect its rule, or browse the complete unlock schedule.</p>
+        </div>
+        <div class="family-grid">
+          <div class="family-card"><h3>Mirrors &amp; Optics (8)</h3><p>Prism slashes, Flip Mirrors, CW/CCW Vanes, One-Way Mirrors, Side-Step Lenses, and turn-synced Spin Mirrors.</p></div>
+          <div class="family-card"><h3>Holes &amp; Warps (7)</h3><p>Void Holes, Sealing Sinks, Gravity Sinks, Awakening Vortexes, Cyan &amp; Amber Wormholes, and Mirror Rifts.</p></div>
+          <div class="family-card"><h3>Gates &amp; Breakables (9)</h3><p>Obsidian Blocks, Brittle Panes, Frost Blocks, 2- and 4-exit Seals, and directional One-Way Gates.</p></div>
+          <div class="family-card"><h3>Switches &amp; Locks (6)</h3><p>Toggle Switches, Open/Closed Phase Gates, Golden Keys, Vault Locks, and alternating Pulse Gates.</p></div>
+          <div class="family-card"><h3>Conveyors &amp; Dials (5)</h3><p>Directional Wind Conveyors (E/W/N/S) and 90°-stepping Rotating Turntables.</p></div>
+          <div class="family-card"><h3>Energy &amp; Special (4)</h3><p>Shock Charges (3×3 blast), short-range Magnet Sinks, Ghost Veils, and 2-cell Hyper Bridges.</p></div>
+        </div>
+        <a class="btn btn-secondary" href="obstacles.html">Explore Full 39-Obstacle Codex →</a>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <h2>Frequently asked questions.</h2>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>Is Wayline Arrows free and playable offline?</summary>
+            <p>Yes. Wayline Arrows v4.0 is completely free, open source, contains zero ads, and runs 100% offline. All 1,000 levels and 60 daily challenges are packaged directly inside the app.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How do I install the APK on Android?</summary>
+            <p>Download <code>WaylineArrows-v4.0.0-debug.apk</code> from the <a href="https://github.com/MARQQO/Wayline/releases/tag/v4.0.0">GitHub v4.0.0 Release</a>, open it on your Android 8.0+ phone, and allow installation from your browser or files app when prompted.</p>
+          </details>
+          <details class="faq-item">
+            <summary>When do all 39 obstacles unlock?</summary>
+            <p>Every single one of the 39 obstacles unlocks between Level 1 and Level 48, complete with an in-level unlock banner and the built-in Obstacle Codex. Level 50 celebrates all unlocked families in the Sovereign Crown Finale.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What powers the harder levels (501–1,000)?</summary>
+            <p>A native C++20 library (<code>libwayline_native.so</code>) compiled with Android NDK 26.1 and CMake 3.22.1 runs raycasting, dynamic obstacle state transitions, smart hints, and live procedural generation for endless custom C++ Swarm boards.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="cta-banner">
+          <div>
+            <h2>Ready to untangle all 1,000 swarms?</h2>
+            <p>Download the free offline APK or build directly from source with Gradle and Android NDK.</p>
+          </div>
+          <div class="cta-row" style="margin:0;">
+            <a class="btn btn-primary" href="https://github.com/MARQQO/Wayline/releases/tag/v4.0.0">Get v4.0.0 Release</a>
+            <a class="btn btn-secondary" href="privacy.html">Privacy Policy</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© 2026 Wayline Arrows · Built by <a href="https://github.com/MARQQO">MARQQO</a></span>
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="obstacles.html">Obstacles</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="https://github.com/MARQQO/Wayline">GitHub</a>
+        <a href="https://github.com/MARQQO/Wayline/releases">Releases</a>
+        <a href="sitemap.xml">Sitemap</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

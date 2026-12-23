@@ -1,5 +1,7 @@
 # Wayline Arrows v4.0
 
+**Website:** [marqqo.github.io/Wayline](https://marqqo.github.io/Wayline/) · **39 Obstacles Guide:** [Obstacles Codex](https://marqqo.github.io/Wayline/obstacles.html) · **Privacy Policy:** [Privacy](https://marqqo.github.io/Wayline/privacy.html) · **Download:** [v4.0.0 APK Release](https://github.com/MARQQO/Wayline/releases/tag/v4.0.0)
+
 **Wayline Arrows** is a minimalist architectural arrow-escape puzzle game for Android built with **Kotlin + Jetpack Compose** and a **native C++20 NDK simulation & swarm-generation engine**.
 
 ## What's New in v4.0
