@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
                             onPruneAnims = viewModel::pruneFinishedAnimations,
                             onToggleGrid = viewModel::toggleGrid,
                             onHint = {
-                                if (!isLoadingHintVideo && ui.hintArrowId == null) {
+                                if (!isLoadingHintVideo) {
                                     if (!MarqqoVideoConfig.isInternetAvailable(context)) {
                                         showNoInternetDialog = true
                                     } else {
@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
 
                     activeHintVideoId?.let { videoId ->
                         YoutubeRewardAdDialog(
-                            videoId = videoId,
+                            initialVideoId = videoId,
                             onHintUnlocked = {
                                 activeHintVideoId = null
                                 viewModel.triggerHint()
@@ -140,6 +140,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        viewModel.persistActiveSessionIfNeeded()
+    }
+
+    override fun onStop() {
+        super.onStop()
         viewModel.persistActiveSessionIfNeeded()
     }
 }

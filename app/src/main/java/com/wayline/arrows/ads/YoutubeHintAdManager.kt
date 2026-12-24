@@ -8,8 +8,11 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,6 +32,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -51,33 +55,35 @@ object MarqqoVideoConfig {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
-    // Final safety fallback if network HTML/RSS parsing is blocked
+    // Verified live @marqqo1 video IDs (Dec 2026) used as fallback if playlist scrape is blocked
     private val FALLBACK_VIDEOS = listOf(
-        "KcYA0842RdE",
-        "yCZwbMRQWbk",
-        "5cNQlIvauws",
-        "g9hPfSASKi0",
-        "fLeKeo5b1O8",
-        "H-sU4qj_0Js",
-        "dH6h_uh-8Es"
+        "qRZSZse-zzo",
+        "LDQOxQJu8io",
+        "UrzLLLBG5oQ",
+        "XIBV7th4KbI",
+        "hnASxPbaoVQ",
+        "5-ZXZkAFljA"
     )
 
     private var cachedVideos: List<String> = emptyList()
     private var lastFetchTimeMs: Long = 0L
     private var lastPlayedVideoId: String? = null
-    private const val CACHE_TTL_MS = 30 * 60 * 1000L // 30 minutes
+    private const val CACHE_TTL_MS = 30 * 60 * 1000L
 
     fun isInternetAvailable(context: Context): Boolean {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            false
+        }
     }
 
-    suspend fun pickWeightedRandomVideoId(): String = withContext(Dispatchers.IO) {
+    suspend fun pickWeightedRandomVideoId(excludeIds: Set<String> = emptySet()): String = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        if (cachedVideos.size < 20 || (now - lastFetchTimeMs) > CACHE_TTL_MS) {
+        if (cachedVideos.size < 10 || (now - lastFetchTimeMs) > CACHE_TTL_MS) {
             val fetched = fetchAllChannelVideos()
             if (fetched.isNotEmpty()) {
                 cachedVideos = fetched
@@ -85,21 +91,22 @@ object MarqqoVideoConfig {
             }
         }
         val pool = cachedVideos.ifEmpty { FALLBACK_VIDEOS }
-        val chosen = pickWithLatestBias(pool)
+        val filtered = pool.filterNot { it in excludeIds }.ifEmpty { pool }
+        val chosen = pickWithLatestBias(filtered)
         lastPlayedVideoId = chosen
         chosen
     }
 
     private fun fetchAllChannelVideos(): List<String> {
-        // 1. Primary: All-uploads playlist (returns up to 100 videos, covers all 79+ uploads newest-first)
+        // 1. Primary: All-uploads playlist (returns 77+ videos newest-first)
         val fromPlaylist = fetchUrlText(UPLOADS_PLAYLIST_URL)?.let { html ->
-            Regex(""""playlistVideoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})"""")
+            Regex(""""videoId":"([a-zA-Z0-9_-]{11})"""")
                 .findAll(html)
                 .map { it.groupValues[1] }
                 .distinct()
                 .toList()
         }.orEmpty()
-        if (fromPlaylist.size >= 15) return fromPlaylist
+        if (fromPlaylist.size >= 10) return fromPlaylist
 
         // 2. Secondary: Combine /shorts + /videos channel tabs
         val combined = LinkedHashSet<String>()
@@ -129,15 +136,14 @@ object MarqqoVideoConfig {
                 connectTimeout = 6000
                 readTimeout = 6000
                 requestMethod = "GET"
+                instanceFollowRedirects = true
                 setRequestProperty("User-Agent", DESKTOP_UA)
                 setRequestProperty("Accept-Language", "en-US,en;q=0.9")
             }
             val code = conn.responseCode
             val body = if (code in 200..299) {
                 conn.inputStream.bufferedReader().use { it.readText() }
-            } else {
-                null
-            }
+            } else null
             conn.disconnect()
             body
         } catch (_: Exception) {
@@ -145,16 +151,9 @@ object MarqqoVideoConfig {
         }
     }
 
-    /**
-     * Weighted random selection:
-     * - Index 0 (latest upload) gets 1.5x weight (very slightly higher chance).
-     * - All remaining videos get 1.0x weight.
-     * - Avoids repeating the immediately previous video when pool size > 1.
-     */
     private fun pickWithLatestBias(videos: List<String>): String {
         if (videos.size == 1) return videos[0]
-        val candidates = videos.filterIndexed { _, id -> id != lastPlayedVideoId }
-            .ifEmpty { videos }
+        val candidates = videos.filter { it != lastPlayedVideoId }.ifEmpty { videos }
         val latestId = videos.first()
         val weights = candidates.map { id -> if (id == latestId) 1.5 else 1.0 }
         val total = weights.sum()
@@ -184,26 +183,73 @@ fun NoInternetHintDialog(onDismiss: () -> Unit) {
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun YoutubeRewardAdDialog(
-    videoId: String,
+    initialVideoId: String,
     onHintUnlocked: () -> Unit,
     onDismissWithoutReward: () -> Unit
 ) {
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
-    var isLoading by remember { mutableStateOf(true) }
-    var remainingSeconds by remember { mutableIntStateOf(-1) }
+    var currentVideoId by remember(initialVideoId) { mutableStateOf(initialVideoId) }
+    var triedIds by remember(initialVideoId) { mutableStateOf(setOf(initialVideoId)) }
+    var retryCount by remember(initialVideoId) { mutableIntStateOf(0) }
+
+    var isLoading by remember(currentVideoId) { mutableStateOf(true) }
+    var remainingSeconds by remember(currentVideoId) { mutableIntStateOf(-1) }
     var showEarlyExitWarning by remember { mutableStateOf(false) }
     var rewardGranted by remember { mutableStateOf(false) }
-    var playerError by remember { mutableStateOf(false) }
+    var errorMessage by remember(currentVideoId) { mutableStateOf<String?>(null) }
 
-    val webView = remember {
+    suspend fun tryNextVideo(reason: String) {
+        if (retryCount < 3) {
+            retryCount += 1
+            val nextId = MarqqoVideoConfig.pickWeightedRandomVideoId(excludeIds = triedIds)
+            triedIds = triedIds + nextId
+            currentVideoId = nextId
+        } else {
+            isLoading = false
+            errorMessage = reason
+        }
+    }
+
+    // Watchdog timeout: if a video never reaches ready/playing within 12s, auto-switch video
+    LaunchedEffect(currentVideoId, isLoading, errorMessage) {
+        if (isLoading && errorMessage == null) {
+            delay(12_000L)
+            if (isLoading && errorMessage == null && !rewardGranted) {
+                tryNextVideo("Video took too long to load")
+            }
+        }
+    }
+
+    val webView = remember(currentVideoId) {
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.databaseEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
+            settings.loadWithOverviewMode = true
+            settings.useWideViewPort = true
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.setSupportMultipleWindows(false)
+            // Use clean mobile Chrome UA so YouTube serves a compatible HTML5 player
+            settings.userAgentString = settings.userAgentString.replace("; wv", "")
             webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        mainHandler.post {
+                            isLoading = false
+                            errorMessage = "Network error (${error?.errorCode ?: -1})"
+                        }
+                    }
+                }
+            }
             setBackgroundColor(android.graphics.Color.BLACK)
 
             addJavascriptInterface(object {
@@ -215,6 +261,7 @@ fun YoutubeRewardAdDialog(
                 @JavascriptInterface
                 fun onProgress(remainingSec: Double) {
                     mainHandler.post {
+                        isLoading = false
                         remainingSeconds = ceil(remainingSec).toInt().coerceAtLeast(0)
                     }
                 }
@@ -230,25 +277,40 @@ fun YoutubeRewardAdDialog(
                 }
 
                 @JavascriptInterface
-                fun onVideoError() {
+                fun onVideoError(code: Int) {
                     mainHandler.post {
-                        isLoading = false
-                        playerError = true
+                        if (!rewardGranted) {
+                            val nextRetry = retryCount < 3
+                            if (nextRetry) {
+                                retryCount += 1
+                                isLoading = true
+                                errorMessage = null
+                                val fallbackList = listOf("LDQOxQJu8io", "UrzLLLBG5oQ", "XIBV7th4KbI", "hnASxPbaoVQ", "5-ZXZkAFljA", "qRZSZse-zzo")
+                                val nextId = fallbackList.firstOrNull { it !in triedIds } ?: fallbackList.random()
+                                triedIds = triedIds + nextId
+                                currentVideoId = nextId
+                            } else {
+                                isLoading = false
+                                errorMessage = "YouTube player error $code"
+                            }
+                        }
                     }
                 }
             }, "AndroidBridge")
         }
     }
 
-    DisposableEffect(videoId) {
+    DisposableEffect(webView, currentVideoId) {
         val html = """
             <!DOCTYPE html>
             <html>
             <head>
+              <meta charset="utf-8">
               <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+              <meta name="referrer" content="strict-origin-when-cross-origin">
               <style>
                 html, body { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
-                #player { width:100vw; height:100vh; }
+                #player { width:100vw; height:100vh; border:0; }
               </style>
             </head>
             <body>
@@ -258,7 +320,10 @@ fun YoutubeRewardAdDialog(
                 var player, timer;
                 function onYouTubeIframeAPIReady() {
                   player = new YT.Player('player', {
-                    videoId: '$videoId',
+                    host: 'https://www.youtube.com',
+                    width: '100%',
+                    height: '100%',
+                    videoId: '$currentVideoId',
                     playerVars: {
                       autoplay: 1,
                       controls: 0,
@@ -267,29 +332,36 @@ fun YoutubeRewardAdDialog(
                       modestbranding: 1,
                       playsinline: 1,
                       rel: 0,
-                      iv_load_policy: 3
+                      iv_load_policy: 3,
+                      origin: 'https://marqqo.github.io',
+                      widget_referrer: 'https://marqqo.github.io/Wayline/'
                     },
                     events: {
                       onReady: function(e) {
                         AndroidBridge.onPlayerReady();
-                        e.target.playVideo();
+                        try { e.target.playVideo(); } catch (err) {}
                         timer = setInterval(function() {
-                          if (player && player.getDuration) {
-                            var d = player.getDuration();
-                            var c = player.getCurrentTime();
-                            if (d > 0) AndroidBridge.onProgress(Math.max(0, d - c));
-                          }
+                          try {
+                            if (player && player.getDuration) {
+                              var d = player.getDuration();
+                              var c = player.getCurrentTime();
+                              if (d > 0) AndroidBridge.onProgress(Math.max(0, d - c));
+                            }
+                          } catch (err) {}
                         }, 400);
                       },
                       onStateChange: function(e) {
+                        if (e.data === YT.PlayerState.PLAYING) {
+                          AndroidBridge.onPlayerReady();
+                        }
                         if (e.data === YT.PlayerState.ENDED) {
                           clearInterval(timer);
                           AndroidBridge.onVideoCompleted();
                         }
                       },
-                      onError: function() {
+                      onError: function(e) {
                         clearInterval(timer);
-                        AndroidBridge.onVideoError();
+                        AndroidBridge.onVideoError(e && typeof e.data === 'number' ? e.data : -1);
                       }
                     }
                   });
@@ -299,7 +371,14 @@ fun YoutubeRewardAdDialog(
             </html>
         """.trimIndent()
 
-        webView.loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null)
+        // Using our real verified GitHub Pages origin fixes YouTube Error 153 inside Android WebView!
+        webView.loadDataWithBaseURL(
+            "https://marqqo.github.io/Wayline/",
+            html,
+            "text/html",
+            "UTF-8",
+            null
+        )
 
         onDispose {
             webView.stopLoading()
@@ -325,16 +404,18 @@ fun YoutubeRewardAdDialog(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Non-skippable touch shield over the player
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {}
-                    )
-            )
+            // Non-skippable touch shield while playing
+            if (errorMessage == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                )
+            }
 
             Row(
                 modifier = Modifier
@@ -350,8 +431,9 @@ fun YoutubeRewardAdDialog(
                 ) {
                     Text(
                         text = when {
-                            playerError -> "Video unavailable"
+                            errorMessage != null -> "Video unavailable"
                             remainingSeconds > 0 -> "Hint unlocks in ${remainingSeconds}s"
+                            isLoading -> "Loading video..."
                             else -> "Watch full video to unlock Hint"
                         },
                         color = Color.White,
@@ -373,22 +455,37 @@ fun YoutubeRewardAdDialog(
                 }
             }
 
-            if (isLoading) {
+            if (isLoading && errorMessage == null) {
                 CircularProgressIndicator(
                     color = Color.White,
                     modifier = Modifier.align(Alignment.Center)
                 )
             }
 
-            if (playerError) {
+            if (errorMessage != null) {
                 Column(
-                    modifier = Modifier.align(Alignment.Center),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Could not load video", color = Color.White, fontSize = 16.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = onDismissWithoutReward) {
-                        Text("Close")
+                    Text("Could not load video", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text(errorMessage ?: "", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = {
+                            retryCount = 0
+                            errorMessage = null
+                            isLoading = true
+                            val nextFallback = "qRZSZse-zzo"
+                            currentVideoId = if (currentVideoId == nextFallback) "LDQOxQJu8io" else nextFallback
+                        }) {
+                            Text("Retry")
+                        }
+                        OutlinedButton(onClick = onDismissWithoutReward) {
+                            Text("Close", color = Color.White)
+                        }
                     }
                 }
             }

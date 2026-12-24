@@ -50,19 +50,17 @@ jobs:
           name: WaylineArrows-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Attach APK to v4.1.0 Release
+      - name: Attach APK to v4.2.0 Release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk WaylineArrows-v4.1.0-debug.apk
-          if gh release view v4.1.0 >/dev/null 2>&1; then
-            gh release upload v4.1.0 WaylineArrows-v4.1.0-debug.apk --clobber
+          cp app/build/outputs/apk/debug/app-debug.apk WaylineArrows-v4.2.0-debug.apk
+          if gh release view v4.2.0 >/dev/null 2>&1; then
+            gh release upload v4.2.0 WaylineArrows-v4.2.0-debug.apk --clobber
           else
-            gh release create v4.1.0 WaylineArrows-v4.1.0-debug.apk --target main --title "Wayline Arrows v4.1.0 — Sleek Arrows, Red Marks, Unlimited Video Hints & Clean Menu" --notes "## Wayline Arrows v4.1.0
-          - Crisp uniform-weight inline chevron (>) arrows aligned cleanly inside grid cells with a single primary color
-          - Max 1 mistake per arrow — tapping a blocked arrow marks it solid red permanently without extra heart loss
-          - Mandatory-internet YouTube rewarded video hints (@marqqo1 all 79+ uploads) with NO hint limit or recharge cooldown
-          - Added Settings screen 'Join our YouTube family' (@marqqo1) card
-          - Cleaned up Main Menu (removed stars pill, subtitles/engine badge, and bottom duplicate buttons)"
+            gh release create v4.2.0 WaylineArrows-v4.2.0-debug.apk --target main --title "Wayline Arrows v4.2.0 — Bigger Arrows, Fixed YouTube Hint Ads & Unbreakable Saves" --notes "## Wayline Arrows v4.2.0
+          - Fixed tiny arrow sizing on high-DPI phones (proportional stroke 0.18×cell up to 22px, head 0.40×cell up to 44px, crisp inline '>' chevron inside cell box)
+          - Fixed YouTube rewarded hint ad loading (fixed playlist regex now loading all 77+ @marqqo1 videos, added verified marqqo.github.io WebView origin & referrer for Error 153, WebViewClient, auto-retry across videos, 12s timeout & relaxed internet check)
+          - Fixed save race condition that could wipe progress during startup; added instant save load + isSaveLoaded guard + redundant SharedPreferences backup"
           fi

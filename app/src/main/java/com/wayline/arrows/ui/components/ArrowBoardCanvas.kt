@@ -169,10 +169,10 @@ fun ArrowBoardCanvas(
                 drawObstacleTile(ob, ox, oy, cell, colors, frameTimeMs, moveCount, phaseFlipped, keysCollected)
             }
 
-            // Sleek proportional arrow sizing crisp across 7x7 .. 30x30 boards
-            val strokeW = (cell * 0.135f).coerceIn(2.0f, 5.8f)
-            val headLen = (cell * 0.28f).coerceIn(4.4f, 11.5f)
-            val cornerR = cell * 0.20f
+            // Bold proportional arrow sizing crisp on high-DPI phones across 7x7 .. 30x30 boards
+            val strokeW = (cell * 0.18f).coerceIn(2.6f, 22f)
+            val headLen = (cell * 0.40f).coerceIn(6.0f, 44f)
+            val cornerR = cell * 0.22f
 
             val boardCx = (level.cols - 1) * 0.5f
             val boardCy = (level.rows - 1) * 0.5f

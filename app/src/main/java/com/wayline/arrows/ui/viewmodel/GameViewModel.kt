@@ -108,8 +108,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var undoStack: ArrayDeque<BoardSnapshot> = ArrayDeque()
     private var lastMistakeTimeMs: Long = 0L
     private var lastClearTimeMs: Long = 0L
+    @Volatile private var isSaveLoaded: Boolean = false
 
     init {
+        // Load save IMMEDIATELY (tiny <5KB file) so onPause/finishSplash can NEVER wipe real progress!
+        val instantSave = saveManager.load(1000)
+        isSaveLoaded = true
+        _ui.update { it.copy(save = instantSave) }
+
         viewModelScope.launch {
             val loadedRepo = withContext(Dispatchers.IO) { LevelRepository(application) }
             val loadedSave = withContext(Dispatchers.IO) { saveManager.load(loadedRepo.totalLevels) }
@@ -126,8 +132,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun finishSplash() {
-        val updatedSave = _ui.value.save.copy(hasLaunchedBefore = true)
-        saveManager.save(updatedSave)
+        val currentSave = if (isSaveLoaded) _ui.value.save else saveManager.load(1000)
+        val updatedSave = currentSave.copy(hasLaunchedBefore = true)
+        if (isSaveLoaded) saveManager.save(updatedSave)
         _ui.update { it.copy(screen = AppScreen.MENU, save = updatedSave) }
     }
 
@@ -703,5 +710,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(save = updated) }
     }
 
-    fun persistActiveSessionIfNeeded() { saveManager.save(_ui.value.save) }
+    fun persistActiveSessionIfNeeded() {
+        if (!isSaveLoaded) return
+        saveManager.save(_ui.value.save)
+    }
 }
