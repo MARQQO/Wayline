@@ -130,4 +130,17 @@ class ArrowEngineTest {
         assertEquals(Direction.RIGHT, dir)
         assertTrue("Expected split segment across wormhole jump", segs.size >= 2)
     }
+
+    @Test
+    fun hintsHaveNoLimitOrRechargeAndSessionTracksMistakedArrows() {
+        assertEquals(Int.MAX_VALUE, ArrowEngine.MAX_HINTS_PER_MATCH)
+        assertEquals(0L, ArrowEngine.HINT_COOLDOWN_MS)
+        val sess = ActiveSessionState(
+            levelId = 5,
+            remainingArrowIds = listOf(1, 2, 3),
+            mistakedArrowIds = setOf(2)
+        )
+        assertTrue(2 in sess.mistakedArrowIds)
+        assertFalse(1 in sess.mistakedArrowIds)
+    }
 }

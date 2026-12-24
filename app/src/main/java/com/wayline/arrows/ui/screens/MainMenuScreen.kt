@@ -31,16 +31,15 @@ fun MainMenuScreen(
     save: SaveState,
     totalLevels: Int,
     dailyDateKey: String,
-    nativeEngineLabel: String,
+    nativeEngineLabel: String = "",
     onContinue: () -> Unit,
     onOpenLevels: () -> Unit,
     onStartDaily: () -> Unit,
-    onStartCustomCpp: () -> Unit,
+    onStartCustomCpp: () -> Unit = {},
     onOpenCodex: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val colors = LocalWaylineColors.current
-    val totalStars = save.completedStars.values.sum()
     val dailyDone = dailyDateKey in save.completedDailyDates
     val formattedDate = LocalDate.now().format(DateTimeFormatter.ofPattern("MMM d"))
     val currentLevel = save.activeSession?.takeIf { !it.isDaily }?.levelId ?: save.highestUnlockedLevel
@@ -61,30 +60,17 @@ fun MainMenuScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(colors.surfaceElevated)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.Star, contentDescription = "Stars", tint = colors.starGold, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(text = "$totalStars", color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(colors.surfaceElevated)
-                        .clickable(onClick = onOpenCodex)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.MenuBook, contentDescription = "Obstacles", tint = colors.titleAccent, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(text = "$unlockedObs/39", color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(colors.surfaceElevated)
+                    .clickable(onClick = onOpenCodex)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.MenuBook, contentDescription = "Obstacles", tint = colors.titleAccent, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(text = "$unlockedObs/39", color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
 
             IconButton(
@@ -137,23 +123,15 @@ fun MainMenuScreen(
         Spacer(Modifier.weight(1f))
 
         Text("WAYLINE", color = colors.textPrimary, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp)
-        Spacer(Modifier.height(5.dp))
-        Text("1,000 Swarm Levels · 39 Obstacles", color = colors.textSecondary, fontSize = 13.sp, letterSpacing = 0.8.sp)
-        Spacer(Modifier.height(6.dp))
-        Surface(color = colors.primaryAction.copy(alpha = 0.12f), shape = RoundedCornerShape(10.dp)) {
-            Text(
-                text = nativeEngineLabel,
-                color = colors.primaryAction,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-            )
-        }
 
         Spacer(Modifier.weight(1f))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .clickable(onClick = onOpenLevels)
+                .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -204,31 +182,6 @@ fun MainMenuScreen(
             )
         }
 
-        Spacer(Modifier.height(10.dp))
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
-                onClick = onOpenLevels,
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textPrimary)
-            ) {
-                Icon(Icons.Rounded.GridView, contentDescription = null, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Levels (1K)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
-            OutlinedButton(
-                onClick = onStartCustomCpp,
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primaryAction)
-            ) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("C++ Swarm", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
     }
 }

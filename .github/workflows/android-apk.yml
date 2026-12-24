@@ -50,14 +50,19 @@ jobs:
           name: WaylineArrows-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Attach APK to v4.0.0 Release
+      - name: Attach APK to v4.1.0 Release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk WaylineArrows-v4.0.0-debug.apk
-          if gh release view v4.0.0 >/dev/null 2>&1; then
-            gh release upload v4.0.0 WaylineArrows-v4.0.0-debug.apk --clobber
+          cp app/build/outputs/apk/debug/app-debug.apk WaylineArrows-v4.1.0-debug.apk
+          if gh release view v4.1.0 >/dev/null 2>&1; then
+            gh release upload v4.1.0 WaylineArrows-v4.1.0-debug.apk --clobber
           else
-            gh release create v4.0.0 WaylineArrows-v4.0.0-debug.apk --target main --title "Wayline Arrows v4.0.0" --notes "1,000 sculpted swarm levels, C++20 NDK engine, and 39 obstacles unlocked by Level 50."
+            gh release create v4.1.0 WaylineArrows-v4.1.0-debug.apk --target main --title "Wayline Arrows v4.1.0 — Sleek Arrows, Red Marks, Unlimited Video Hints & Clean Menu" --notes "## Wayline Arrows v4.1.0
+          - Crisp uniform-weight inline chevron (>) arrows aligned cleanly inside grid cells with a single primary color
+          - Max 1 mistake per arrow — tapping a blocked arrow marks it solid red permanently without extra heart loss
+          - Mandatory-internet YouTube rewarded video hints (@marqqo1 all 79+ uploads) with NO hint limit or recharge cooldown
+          - Added Settings screen 'Join our YouTube family' (@marqqo1) card
+          - Cleaned up Main Menu (removed stars pill, subtitles/engine badge, and bottom duplicate buttons)"
           fi

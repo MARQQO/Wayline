@@ -41,8 +41,8 @@ data class RayCheckResult(
 
 object ArrowEngine {
 
-    const val MAX_HINTS_PER_MATCH = 3
-    const val HINT_COOLDOWN_MS = 45_000L
+    const val MAX_HINTS_PER_MATCH = Int.MAX_VALUE
+    const val HINT_COOLDOWN_MS = 0L
 
     private fun reflectSlash(dir: Direction): Direction = when (dir) {
         Direction.RIGHT -> Direction.UP

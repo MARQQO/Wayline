@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.*
@@ -18,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wayline.arrows.model.AppTheme
 import com.wayline.arrows.model.SaveState
+import com.wayline.arrows.ui.components.YoutubeFamilyCard
 import com.wayline.arrows.ui.theme.LocalWaylineColors
 import com.wayline.arrows.ui.theme.colorsForTheme
 
@@ -50,7 +53,13 @@ fun SettingsScreen(
         }
         HorizontalDivider(color = colors.divider)
 
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             Text("Theme", color = colors.textSecondary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
 
             AppTheme.entries.forEach { theme ->
@@ -113,6 +122,8 @@ fun SettingsScreen(
                 }
                 Switch(checked = save.soundEnabled, onCheckedChange = onToggleSound)
             }
+
+            YoutubeFamilyCard()
         }
     }
 }

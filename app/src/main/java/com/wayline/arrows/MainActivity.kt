@@ -8,15 +8,19 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.wayline.arrows.ads.MarqqoVideoConfig
+import com.wayline.arrows.ads.NoInternetHintDialog
+import com.wayline.arrows.ads.YoutubeRewardAdDialog
 import com.wayline.arrows.model.AppScreen
 import com.wayline.arrows.ui.components.ObstacleCodexDialog
 import com.wayline.arrows.ui.screens.*
 import com.wayline.arrows.ui.theme.WaylineTheme
 import com.wayline.arrows.ui.viewmodel.GameViewModel
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel: GameViewModel by viewModels()
@@ -26,6 +30,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val ui by viewModel.ui.collectAsState()
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
+            var showNoInternetDialog by remember { mutableStateOf(false) }
+            var activeHintVideoId by remember { mutableStateOf<String?>(null) }
+            var isLoadingHintVideo by remember { mutableStateOf(false) }
+
             WaylineTheme(theme = ui.save.theme) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     when (ui.screen) {
@@ -42,11 +52,9 @@ class MainActivity : ComponentActivity() {
                                 save = ui.save,
                                 totalLevels = ui.totalLevels,
                                 dailyDateKey = ui.dailyDateKey,
-                                nativeEngineLabel = ui.nativeEngineLabel,
                                 onContinue = viewModel::continueOrPlay,
                                 onOpenLevels = viewModel::openLevelSelect,
                                 onStartDaily = viewModel::startDailyChallenge,
-                                onStartCustomCpp = { viewModel.startCustomCppSwarm(5) },
                                 onOpenCodex = viewModel::openCodex,
                                 onOpenSettings = viewModel::openSettings
                             )
@@ -70,12 +78,26 @@ class MainActivity : ComponentActivity() {
                             onUndo = viewModel::undoLastMove,
                             onPruneAnims = viewModel::pruneFinishedAnimations,
                             onToggleGrid = viewModel::toggleGrid,
-                            onHint = viewModel::triggerHint,
+                            onHint = {
+                                if (!isLoadingHintVideo && ui.hintArrowId == null) {
+                                    if (!MarqqoVideoConfig.isInternetAvailable(context)) {
+                                        showNoInternetDialog = true
+                                    } else {
+                                        isLoadingHintVideo = true
+                                        scope.launch {
+                                            val videoId = MarqqoVideoConfig.pickWeightedRandomVideoId()
+                                            isLoadingHintVideo = false
+                                            activeHintVideoId = videoId
+                                        }
+                                    }
+                                }
+                            },
                             onClearToast = viewModel::clearToast,
                             onTogglePause = viewModel::togglePause,
                             onRestart = viewModel::restartCurrentLevel,
                             onNextLevel = viewModel::goToNextLevel,
                             hasNextLevel = viewModel.hasNextLevel(),
+                            isLoadingHintVideo = isLoadingHintVideo,
                             onCycleTheme = viewModel::cycleTheme,
                             onOpenSettings = viewModel::openSettings
                         )
@@ -92,6 +114,23 @@ class MainActivity : ComponentActivity() {
                         ObstacleCodexDialog(
                             highestUnlockedLevel = maxOf(ui.save.highestUnlockedLevel, ui.currentLevel?.id ?: 1),
                             onDismiss = viewModel::closeCodex
+                        )
+                    }
+
+                    if (showNoInternetDialog) {
+                        NoInternetHintDialog(onDismiss = { showNoInternetDialog = false })
+                    }
+
+                    activeHintVideoId?.let { videoId ->
+                        YoutubeRewardAdDialog(
+                            videoId = videoId,
+                            onHintUnlocked = {
+                                activeHintVideoId = null
+                                viewModel.triggerHint()
+                            },
+                            onDismissWithoutReward = {
+                                activeHintVideoId = null
+                            }
                         )
                     }
                 }

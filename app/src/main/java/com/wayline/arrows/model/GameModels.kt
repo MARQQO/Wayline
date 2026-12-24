@@ -112,7 +112,8 @@ data class ActiveSessionState(
     val moveCount: Int = 0,
     val phaseFlipped: Boolean = false,
     val keysCollected: Int = 0,
-    val dynamicObstacles: List<ObstacleEntity>? = null
+    val dynamicObstacles: List<ObstacleEntity>? = null,
+    val mistakedArrowIds: Set<Int> = emptySet()
 )
 
 @Serializable

@@ -43,6 +43,7 @@ fun ArrowBoardCanvas(
     exitingArrows: List<ExitingArrowAnim>,
     bursts: List<ParticleBurst>,
     blockedAnim: BlockedArrowAnim?,
+    mistakedArrowIds: Set<Int> = emptySet(),
     hintArrowId: Int?,
     showGrid: Boolean,
     isPaused: Boolean,
@@ -168,10 +169,10 @@ fun ArrowBoardCanvas(
                 drawObstacleTile(ob, ox, oy, cell, colors, frameTimeMs, moveCount, phaseFlipped, keysCollected)
             }
 
-            // Proportional arrow sizing crisp across 7x7 .. 30x30 boards
-            val strokeW = (cell * 0.24f).coerceIn(2.8f, 11.5f)
-            val headSize = (cell * 0.44f).coerceIn(5.8f, 19.5f)
-            val cornerR = cell * 0.26f
+            // Sleek proportional arrow sizing crisp across 7x7 .. 30x30 boards
+            val strokeW = (cell * 0.135f).coerceIn(2.0f, 5.8f)
+            val headLen = (cell * 0.28f).coerceIn(4.4f, 11.5f)
+            val cornerR = cell * 0.20f
 
             val boardCx = (level.cols - 1) * 0.5f
             val boardCy = (level.rows - 1) * 0.5f
@@ -203,13 +204,17 @@ fun ArrowBoardCanvas(
                 }
 
                 var offsetPx = recoilPx
-                var tint = swarmColorForArrow(arrow, level, colors, boardCx, boardCy, maxRad)
-                if (arrow.id == hintArrowId) tint = colors.arrowHint
+                val isMistaked = arrow.id in mistakedArrowIds
+                var tint = when {
+                    arrow.id == hintArrowId -> colors.arrowHint
+                    isMistaked -> colors.arrowError
+                    else -> colors.arrowPrimary
+                }
 
                 if (blockedAnim != null && blockedAnim.arrowId == arrow.id) {
                     val t = ((frameTimeMs - blockedAnim.startTimeMs) / 360f).coerceIn(0f, 1f)
-                    val bump = sin(t * PI.toFloat()) * cell * 0.28f
-                    val shake = sin(t * PI.toFloat() * 5f) * (1f - t) * cell * 0.09f
+                    val bump = sin(t * PI.toFloat()) * cell * 0.22f
+                    val shake = sin(t * PI.toFloat() * 5f) * (1f - t) * cell * 0.07f
                     offsetPx = Offset(
                         arrow.dir.dx * bump + arrow.dir.dy * shake,
                         arrow.dir.dy * bump + arrow.dir.dx * shake
@@ -230,18 +235,17 @@ fun ArrowBoardCanvas(
 
                 if (arrow.id == hintArrowId) {
                     val pulse = 0.55f + 0.45f * sin((frameTimeMs % 1000L) / 1000f * 2f * PI.toFloat())
-                    drawSculptedArrow(pts, arrow.dir, colors.arrowHint.copy(alpha = 0.28f * pulse), strokeW * 2.2f, headSize * 1.25f, cornerR, drawShadow = false, drawBevel = false)
+                    drawCleanArrow(pts, arrow.dir, colors.arrowHint.copy(alpha = 0.26f * pulse), strokeW * 2.2f, headLen * 1.15f, cornerR, drawShadow = false)
                 }
 
-                drawSculptedArrow(
+                drawCleanArrow(
                     pts = pts,
                     dir = arrow.dir,
                     color = tint.copy(alpha = 0.35f + 0.65f * entryEased),
                     strokeWidth = strokeW,
-                    headSize = headSize * (0.65f + 0.35f * entryEased),
+                    headLen = headLen * (0.65f + 0.35f * entryEased),
                     cornerRadius = cornerR,
-                    drawShadow = true,
-                    drawBevel = cell >= 13f
+                    drawShadow = true
                 )
             }
 
@@ -252,9 +256,9 @@ fun ArrowBoardCanvas(
                 val hy = oy + (blockedAnim.hitCellY + 0.5f) * cell
                 drawCircle(
                     color = colors.arrowError.copy(alpha = (1f - mt) * 0.70f),
-                    radius = cell * (0.25f + mt * 0.72f),
+                    radius = cell * (0.22f + mt * 0.65f),
                     center = Offset(hx, hy),
-                    style = Stroke(width = max(2f, strokeW * 0.65f))
+                    style = Stroke(width = max(1.8f, strokeW * 0.75f))
                 )
             }
 
@@ -272,12 +276,12 @@ fun ArrowBoardCanvas(
                 val (trailSegs, _) = ArrowEngine.buildSlitherSegments(
                     ex.arrow, ex.exitWaypoints, (eased * totalTravel - 1.4f).coerceAtLeast(0f), ex.absorbedByPortal
                 )
-                val baseColor = swarmColorForArrow(ex.arrow, level, colors, boardCx, boardCy, maxRad)
+                val baseColor = colors.arrowPrimary
                 val alpha = (1f - t * t).coerceIn(0f, 1f)
                 for (seg in trailSegs) {
                     if (seg.size >= 2) {
                         val sp = seg.map { p -> Offset(ox + (p.x + 0.5f) * cell, oy + (p.y + 0.5f) * cell) }
-                        drawPath(buildSmoothCornerPath(sp, cornerR), baseColor.copy(alpha = alpha * 0.24f), style = Stroke(strokeW * 1.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(buildSmoothCornerPath(sp, cornerR), baseColor.copy(alpha = alpha * 0.22f), style = Stroke(strokeW * 1.35f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                     }
                 }
 
@@ -289,10 +293,10 @@ fun ArrowBoardCanvas(
                     if (seg.size >= 2) {
                         val screenPts = seg.map { p -> Offset(ox + (p.x + 0.5f) * cell, oy + (p.y + 0.5f) * cell) }
                         val isHeadSeg = sIdx == segs.lastIndex
-                        drawSculptedArrow(
+                        drawCleanArrow(
                             screenPts, headDir, baseColor.copy(alpha = alpha),
-                            strokeW, if (isHeadSeg) headSize else 0f, cornerR,
-                            drawShadow = false, drawBevel = cell >= 14f
+                            strokeW, if (isHeadSeg) headLen else 0f, cornerR,
+                            drawShadow = false
                         )
                     }
                 }
@@ -390,91 +394,69 @@ private fun DrawScope.drawParticleBurst(
     }
 }
 
-private fun swarmColorForArrow(
-    arrow: ArrowEntity,
-    level: LevelData,
-    colors: WaylineColors,
-    boardCx: Float,
-    boardCy: Float,
-    maxRad: Float
-): Color {
-    if (level.milestone && arrow.id % 5 == 0) return colors.arrowMilestone
-    val h = arrow.cells.last()
-    val rNorm = (hypot((h[0] - boardCx).toDouble(), (h[1] - boardCy).toDouble()).toFloat() / maxRad).coerceIn(0f, 1f)
-    val mix = when {
-        level.nativeHard -> if ((arrow.id % 3) == 0) colors.arrowSecondary else lerp(colors.arrowPrimary, colors.arrowMilestone, rNorm * 0.38f)
-        rNorm < 0.38f -> lerp(colors.arrowMilestone, colors.arrowPrimary, 0.35f)
-        arrow.cells.size >= 8 -> lerp(colors.arrowPrimary, colors.arrowSecondary, 0.55f)
-        arrow.id % 4 == 0 -> colors.arrowSecondary
-        else -> colors.arrowPrimary
-    }
-    return mix
-}
-
-private fun DrawScope.drawSculptedArrow(
+private fun DrawScope.drawCleanArrow(
     pts: List<Offset>,
     dir: Direction,
     color: Color,
     strokeWidth: Float,
-    headSize: Float,
+    headLen: Float,
     cornerRadius: Float,
-    drawShadow: Boolean,
-    drawBevel: Boolean
+    drawShadow: Boolean
 ) {
     if (pts.size < 2) return
-    val path = buildSmoothCornerPath(pts, cornerRadius)
+
+    val dx = dir.dx.toFloat()
+    val dy = dir.dy.toFloat()
+    val px = -dy
+    val py = dx
+
+    // Keep the '>' apex cleanly inside the cell box along the exact shaft line
+    val tip = pts.last()
+    val hasHead = headLen > 0.5f
+    val tipPt = if (hasHead) {
+        Offset(tip.x + dx * (headLen * 0.36f), tip.y + dy * (headLen * 0.36f))
+    } else tip
+
+    val shaftPts = if (hasHead) {
+        pts.dropLast(1) + Offset(tipPt.x - dx * 0.2f, tipPt.y - dy * 0.2f)
+    } else pts
+
+    val shaftPath = buildSmoothCornerPath(shaftPts, cornerRadius)
 
     if (drawShadow) {
-        withTransform({ translate(left = 0f, top = strokeWidth * 0.32f) }) {
+        withTransform({ translate(left = 0f, top = strokeWidth * 0.30f) }) {
             drawPath(
-                path = path,
-                color = Color.Black.copy(alpha = 0.11f * color.alpha),
-                style = Stroke(width = strokeWidth * 1.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                path = shaftPath,
+                color = Color.Black.copy(alpha = 0.06f * color.alpha),
+                style = Stroke(width = strokeWidth * 1.05f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
         }
     }
 
     drawPath(
-        path = path,
+        path = shaftPath,
         color = color,
         style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
     )
 
-    if (drawBevel) {
-        drawPath(
-            path = path,
-            color = Color.White.copy(alpha = 0.22f * color.alpha),
-            style = Stroke(width = max(1f, strokeWidth * 0.26f), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-    }
+    if (!hasHead) return
 
-    if (headSize <= 0.5f) return
+    // Sleek inline '>' chevron drawn at the exact same stroke weight as the shaft
+    val wingBack = headLen * 0.88f
+    val halfW = headLen * 0.54f
+    val pLeft = Offset(tipPt.x - dx * wingBack + px * halfW, tipPt.y - dy * wingBack + py * halfW)
+    val pRight = Offset(tipPt.x - dx * wingBack - px * halfW, tipPt.y - dy * wingBack - py * halfW)
 
-    val tip = pts.last()
-    val dx = dir.dx.toFloat()
-    val dy = dir.dy.toFloat()
-    val px = -dy
-    val py = dx
-    val tipPt = Offset(tip.x + dx * headSize * 0.46f, tip.y + dy * headSize * 0.46f)
-    val base = Offset(tip.x - dx * headSize * 0.48f, tip.y - dy * headSize * 0.48f)
-    val notch = Offset(tip.x - dx * headSize * 0.22f, tip.y - dy * headSize * 0.22f)
-    val wing = headSize * 0.52f
-
-    val headPath = Path().apply {
-        moveTo(tipPt.x, tipPt.y)
-        lineTo(base.x + px * wing, base.y + py * wing)
-        lineTo(notch.x, notch.y)
-        lineTo(base.x - px * wing, base.y - py * wing)
-        close()
+    val chevronPath = Path().apply {
+        moveTo(pLeft.x, pLeft.y)
+        lineTo(tipPt.x, tipPt.y)
+        lineTo(pRight.x, pRight.y)
     }
-    drawPath(headPath, color = color)
-    if (drawBevel) {
-        drawCircle(
-            color = Color.White.copy(alpha = 0.35f * color.alpha),
-            radius = max(1f, headSize * 0.10f),
-            center = Offset(tip.x + dx * headSize * 0.08f, tip.y + dy * headSize * 0.08f)
-        )
-    }
+    drawPath(
+        path = chevronPath,
+        color = color,
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
 }
 
 private fun sliceScreenPolyline(pts: List<Offset>, frac: Float): List<Offset> {

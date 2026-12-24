@@ -52,14 +52,15 @@ fun GameplayScreen(
     onRestart: () -> Unit,
     onNextLevel: () -> Unit,
     hasNextLevel: Boolean,
+    isLoadingHintVideo: Boolean = false,
     onCycleTheme: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val colors = LocalWaylineColors.current
     val level = ui.currentLevel ?: return
 
-    // Default zoom 85% (fit crisp), pinch-zoom 80%..300% for dense 30x30 C++ swarms
-    var zoomScale by remember(level.id, ui.isDailyMode, ui.isCustomCppMode) { mutableFloatStateOf(0.88f) }
+    // Clean balanced default zoom 94%, pinch-zoom 80%..300% for dense 30x30 C++ swarms
+    var zoomScale by remember(level.id, ui.isDailyMode, ui.isCustomCppMode) { mutableFloatStateOf(0.94f) }
     var panOffset by remember(level.id, ui.isDailyMode, ui.isCustomCppMode) { mutableStateOf(Offset.Zero) }
 
     LaunchedEffect(ui.toastMessage) {
@@ -76,7 +77,6 @@ fun GameplayScreen(
         }
     }
 
-    val hintsLeft = ui.hintsRemaining
 
     Box(
         modifier = Modifier
@@ -186,9 +186,9 @@ fun GameplayScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (abs(zoomScale - 0.88f) > 0.04f || panOffset != Offset.Zero) {
+                    if (abs(zoomScale - 0.94f) > 0.04f || panOffset != Offset.Zero) {
                         TextButton(
-                            onClick = { zoomScale = 0.88f; panOffset = Offset.Zero },
+                            onClick = { zoomScale = 0.94f; panOffset = Offset.Zero },
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text("${(zoomScale * 100).toInt()}% ↺", color = colors.titleAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -250,6 +250,7 @@ fun GameplayScreen(
                     exitingArrows = ui.exitingArrows,
                     bursts = ui.bursts,
                     blockedAnim = ui.blockedAnim,
+                    mistakedArrowIds = ui.mistakedArrowIds,
                     hintArrowId = ui.hintArrowId,
                     showGrid = ui.save.showGrid,
                     isPaused = ui.isPaused || ui.isOutOfHearts || ui.isLevelComplete || ui.showCodex,
@@ -304,7 +305,7 @@ fun GameplayScreen(
                 }
             }
 
-            // Bottom Floating Action Controls: Grid · Undo · Hint
+            // Bottom Floating Action Controls: Grid · Undo · Hint (unlimited after video ad)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 22.dp, top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally),
@@ -327,11 +328,12 @@ fun GameplayScreen(
                     onClick = onUndo
                 )
                 FloatingControlCircle(
-                    icon = if (hintsLeft > 0) Icons.Rounded.Lightbulb else Icons.Rounded.Lock,
+                    icon = Icons.Rounded.Lightbulb,
                     active = ui.hintArrowId != null,
-                    enabled = hintsLeft > 0 || ui.hintArrowId != null,
-                    badge = "$hintsLeft",
-                    contentDesc = "Hint",
+                    enabled = !isLoadingHintVideo,
+                    badge = null,
+                    isLoading = isLoadingHintVideo,
+                    contentDesc = "Watch video for Hint",
                     onClick = onHint
                 )
             }
@@ -436,6 +438,7 @@ private fun FloatingControlCircle(
     active: Boolean,
     enabled: Boolean,
     badge: String?,
+    isLoading: Boolean = false,
     contentDesc: String,
     onClick: () -> Unit
 ) {
@@ -448,16 +451,24 @@ private fun FloatingControlCircle(
             color = colors.surfaceElevated,
             modifier = Modifier
                 .size(56.dp)
-                .alpha(if (enabled) 1f else 0.45f)
+                .alpha(if (enabled || isLoading) 1f else 0.45f)
                 .shadow(8.dp, CircleShape)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = contentDesc,
-                    tint = if (active) colors.titleAccent else colors.textPrimary,
-                    modifier = Modifier.size(25.dp)
-                )
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        color = colors.titleAccent,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = contentDesc,
+                        tint = if (active) colors.titleAccent else colors.textPrimary,
+                        modifier = Modifier.size(25.dp)
+                    )
+                }
             }
         }
         if (badge != null) {
