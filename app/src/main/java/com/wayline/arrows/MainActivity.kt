@@ -20,6 +20,9 @@ import com.wayline.arrows.ui.components.ObstacleCodexDialog
 import com.wayline.arrows.ui.screens.*
 import com.wayline.arrows.ui.theme.WaylineTheme
 import com.wayline.arrows.ui.viewmodel.GameViewModel
+import com.wayline.arrows.update.AppUpdateInfo
+import com.wayline.arrows.update.AppUpdateManager
+import com.wayline.arrows.update.AppUpdateOverlay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -35,12 +38,18 @@ class MainActivity : ComponentActivity() {
             var showNoInternetDialog by remember { mutableStateOf(false) }
             var activeHintVideoId by remember { mutableStateOf<String?>(null) }
             var isLoadingHintVideo by remember { mutableStateOf(false) }
+            var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+
+            LaunchedEffect(Unit) {
+                availableUpdate = AppUpdateManager.checkForUpdate(context)
+            }
 
             WaylineTheme(theme = ui.save.theme) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     when (ui.screen) {
                         AppScreen.SPLASH -> SplashIntroScreen(
                             isRepeatLaunch = ui.save.hasLaunchedBefore,
+                            soundEnabled = ui.save.soundEnabled,
                             onFinished = viewModel::finishSplash
                         )
                         AppScreen.MENU -> if (ui.isLoading) {
@@ -106,6 +115,7 @@ class MainActivity : ComponentActivity() {
                             onSelectTheme = viewModel::setTheme,
                             onToggleVibration = viewModel::setVibration,
                             onToggleSound = viewModel::setSound,
+                            onGridOpacityChange = viewModel::setGridOpacity,
                             onBack = viewModel::openMenu
                         )
                     }
@@ -132,6 +142,18 @@ class MainActivity : ComponentActivity() {
                                 activeHintVideoId = null
                             }
                         )
+                    }
+
+                    availableUpdate?.let { info ->
+                        if (ui.screen != AppScreen.SPLASH || info.isFrozen) {
+                            AppUpdateOverlay(
+                                info = info,
+                                context = context,
+                                onDismissIfAllowed = {
+                                    if (!info.isFrozen) availableUpdate = null
+                                }
+                            )
+                        }
                     }
                 }
             }

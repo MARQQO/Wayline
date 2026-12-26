@@ -710,6 +710,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(save = updated) }
     }
 
+    fun setGridOpacity(opacity: Float) {
+        val updated = _ui.value.save.copy(gridOpacity = opacity.coerceIn(0f, 1f))
+        saveManager.save(updated)
+        _ui.update { it.copy(save = updated) }
+    }
+
     fun persistActiveSessionIfNeeded() {
         if (!isSaveLoaded) return
         saveManager.save(_ui.value.save)

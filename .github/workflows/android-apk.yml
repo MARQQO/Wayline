@@ -50,20 +50,20 @@ jobs:
           name: WaylineArrows-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Attach APK to v4.3.0 Release
+      - name: Attach APK to v1.5.0 Release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk WaylineArrows-v4.3.0-debug.apk
-          if gh release view v4.3.0 >/dev/null 2>&1; then
-            gh release upload v4.3.0 WaylineArrows-v4.3.0-debug.apk --clobber
+          cp app/build/outputs/apk/debug/app-debug.apk Wayline-v1.5.0-debug.apk
+          if gh release view v1.5.0 >/dev/null 2>&1; then
+            gh release upload v1.5.0 Wayline-v1.5.0-debug.apk --clobber
           else
-            gh release create v4.3.0 WaylineArrows-v4.3.0-debug.apk --target main --title "Wayline v4.3.0 — 80 Knitted Pixel-Art Shapes, 14 Obstacles & Fixed Video Hints" --notes "## Wayline v4.3.0
-          - Added 80 real-life knitted wool pixel-art levels (Levels 1-80: Raccoon, Fox, Cat, Owl, Penguin, Coffee Mug, Rocket, Heart, Lighthouse & more) — 100% forward-replay verified solvable
-          - Added cozy knitted V-stitch pixel-art tile rendering with crisp directional head arrow badges
-          - Curated obstacles from 39 down to 14 best high-level obstacles across all 1,000 levels and 60 dailies
-          - Removed Obstacle Codex icon from Menu, Gameplay, and Level Select
-          - Fixed YouTube hint video black screen (audio playing, black video) by rendering inside the main Activity window with explicit hardware acceleration, LayoutParams.MATCH_PARENT, and custom WebChromeClient
-          - Updated website branding to Wayline Puzzle Official (preserving app name Wayline and original icon untouched)"
+            gh release create v1.5.0 Wayline-v1.5.0-debug.apk --target main --title "Wayline v1.5.0 — Random Long-Tail Pixel Art, 3s Intro, Hold Path & Direct Updater" --notes "## Wayline v1.5.0
+          - 80 bigger real-life knitted pixel-art shapes scattered randomly across Levels 20-1000 (not 1-80!) with longer tails and fewer arrows
+          - Premium 3-second launch intro animation with synthesized harmonic chime sound effect
+          - Direct in-app background APK updater (no browser redirect!) with automatic app restart & N-2 old-version freeze rule
+          - Press-and-hold straight arrow path preview (stops at first obstacle or arrow without spoiling obstacle action)
+          - Arrowheads strictly centered inside grid cells (never crossing grid lines)
+          - Grid Opacity slider in Settings (minimum = classic soft paper grid)"
           fi

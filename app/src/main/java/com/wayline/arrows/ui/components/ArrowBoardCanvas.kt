@@ -46,6 +46,7 @@ fun ArrowBoardCanvas(
     mistakedArrowIds: Set<Int> = emptySet(),
     hintArrowId: Int?,
     showGrid: Boolean,
+    gridOpacity: Float = 0f,
     isPaused: Boolean,
     zoomScale: Float,
     panOffset: Offset,
@@ -57,11 +58,21 @@ fun ArrowBoardCanvas(
 ) {
     val colors = LocalWaylineColors.current
     var frameTimeMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var previewArrowId by remember(level.id) { mutableStateOf<Int?>(null) }
+    var previewStartedMs by remember(level.id) { mutableLongStateOf(0L) }
+
+    LaunchedEffect(previewArrowId, previewStartedMs) {
+        if (previewArrowId != null) {
+            delay(2800L)
+            previewArrowId = null
+        }
+    }
 
     val inEntrance = (frameTimeMs - levelStartMs) < 1050L
     val inRecoil = (frameTimeMs - lastExitMs) < 420L
     val hasActiveAnimations = exitingArrows.isNotEmpty() || bursts.isNotEmpty() ||
-        blockedAnim != null || hintArrowId != null || activeObstacles.isNotEmpty() || inEntrance || inRecoil
+        blockedAnim != null || hintArrowId != null || previewArrowId != null ||
+        activeObstacles.isNotEmpty() || inEntrance || inRecoil
 
     LaunchedEffect(hasActiveAnimations, isPaused, levelStartMs) {
         while (hasActiveAnimations && !isPaused) {
@@ -92,22 +103,39 @@ fun ArrowBoardCanvas(
                 }
             }
             .pointerInput(level.id, activeArrows, activeObstacles, isPaused, zoomScale, panOffset) {
-                detectTapGestures { tap ->
-                    if (isPaused) return@detectTapGestures
-                    val boardTap = Offset(
-                        (tap.x - canvasCenter.x - panOffset.x) / zoomScale + canvasCenter.x,
-                        (tap.y - canvasCenter.y - panOffset.y) / zoomScale + canvasCenter.y
-                    )
-                    val hitId = hitTestArrowSegment(boardTap, activeArrows, boardOrigin, cellSizePx)
-                    if (hitId != null) {
-                        onArrowTap(hitId)
-                    } else {
-                        val gx = floor((boardTap.x - boardOrigin.x) / cellSizePx).toInt()
-                        val gy = floor((boardTap.y - boardOrigin.y) / cellSizePx).toInt()
-                        val ob = activeObstacles.firstOrNull { it.x == gx && it.y == gy }
-                        if (ob != null) onObstacleTap(ob)
+                detectTapGestures(
+                    onLongPress = { tap ->
+                        if (isPaused) return@detectTapGestures
+                        val boardTap = Offset(
+                            (tap.x - canvasCenter.x - panOffset.x) / zoomScale + canvasCenter.x,
+                            (tap.y - canvasCenter.y - panOffset.y) / zoomScale + canvasCenter.y
+                        )
+                        val hitId = hitTestArrowSegment(boardTap, activeArrows, boardOrigin, cellSizePx)
+                        if (hitId != null) {
+                            previewArrowId = hitId
+                            previewStartedMs = System.currentTimeMillis()
+                        } else {
+                            previewArrowId = null
+                        }
+                    },
+                    onTap = { tap ->
+                        if (isPaused) return@detectTapGestures
+                        previewArrowId = null
+                        val boardTap = Offset(
+                            (tap.x - canvasCenter.x - panOffset.x) / zoomScale + canvasCenter.x,
+                            (tap.y - canvasCenter.y - panOffset.y) / zoomScale + canvasCenter.y
+                        )
+                        val hitId = hitTestArrowSegment(boardTap, activeArrows, boardOrigin, cellSizePx)
+                        if (hitId != null) {
+                            onArrowTap(hitId)
+                        } else {
+                            val gx = floor((boardTap.x - boardOrigin.x) / cellSizePx).toInt()
+                            val gy = floor((boardTap.y - boardOrigin.y) / cellSizePx).toInt()
+                            val ob = activeObstacles.firstOrNull { it.x == gx && it.y == gy }
+                            if (ob != null) onObstacleTap(ob)
+                        }
                     }
-                }
+                )
             }
     ) {
         canvasCenter = Offset(size.width / 2f, size.height / 2f)
@@ -150,23 +178,46 @@ fun ArrowBoardCanvas(
             )
 
             if (showGrid) {
-                val gridStroke = max(0.8f, cell * 0.022f)
+                // Slider 0f = exact current subtle grid alpha (minimum); 1f = crisp bold grid lines
+                val baseAlpha = colors.gridLine.alpha
+                val boostedAlpha = (baseAlpha + gridOpacity.coerceIn(0f, 1f) * (0.55f - baseAlpha)).coerceIn(baseAlpha, 0.65f)
+                val gridColor = colors.gridLine.copy(alpha = boostedAlpha)
+                val gridStroke = max(0.8f, cell * (0.022f + gridOpacity.coerceIn(0f, 1f) * 0.024f))
                 for (c in 0..level.cols) {
                     val x = ox + c * cell
-                    drawLine(colors.gridLine, Offset(x, oy), Offset(x, oy + gridH), strokeWidth = gridStroke)
+                    drawLine(gridColor, Offset(x, oy), Offset(x, oy + gridH), strokeWidth = gridStroke)
                 }
                 for (r in 0..level.rows) {
                     val y = oy + r * cell
-                    drawLine(colors.gridLine, Offset(ox, y), Offset(ox + gridW, y), strokeWidth = gridStroke)
+                    drawLine(gridColor, Offset(ox, y), Offset(ox + gridW, y), strokeWidth = gridStroke)
                 }
             }
 
             // Faint energy links between paired wormholes (WH / WB / RW) for instant readability
             drawWormholeLinks(activeObstacles, ox, oy, cell, frameTimeMs)
 
-            // Draw ALL 39 obstacle families crisply
+            // Draw curated obstacle families crisply
             for (ob in activeObstacles) {
                 drawObstacleTile(ob, ox, oy, cell, colors, frameTimeMs, moveCount, phaseFlipped, keysCollected)
+            }
+
+            // Press-and-hold straight path preview (stops at first obstacle or arrow — never reveals obstacle action!)
+            previewArrowId?.let { pid ->
+                val target = activeArrows.firstOrNull { it.id == pid }
+                if (target != null) {
+                    drawArrowHoldSightline(
+                        arrow = target,
+                        allArrows = activeArrows,
+                        obstacles = activeObstacles,
+                        cols = level.cols,
+                        rows = level.rows,
+                        ox = ox,
+                        oy = oy,
+                        cell = cell,
+                        accent = colors.primaryAction,
+                        frameTimeMs = frameTimeMs
+                    )
+                }
             }
 
             // Bold proportional arrow sizing crisp on high-DPI phones across 7x7 .. 30x30 boards
@@ -430,11 +481,11 @@ private fun DrawScope.drawCleanArrow(
     val px = -dy
     val py = dx
 
-    // Keep the '>' apex cleanly inside the cell box along the exact shaft line
+    // Keep the '>' apex strictly centered inside the cell box (never touching the grid line)
     val tip = pts.last()
     val hasHead = headLen > 0.5f
     val tipPt = if (hasHead) {
-        Offset(tip.x + dx * (headLen * 0.36f), tip.y + dy * (headLen * 0.36f))
+        Offset(tip.x + dx * (headLen * 0.14f), tip.y + dy * (headLen * 0.14f))
     } else tip
 
     val shaftPts = if (hasHead) {
@@ -461,9 +512,9 @@ private fun DrawScope.drawCleanArrow(
 
     if (!hasHead) return
 
-    // Sleek inline '>' chevron drawn at the exact same stroke weight as the shaft
-    val wingBack = headLen * 0.88f
-    val halfW = headLen * 0.54f
+    // Sleek inline '>' chevron drawn cleanly inside the cell box at the same stroke weight
+    val wingBack = headLen * 0.72f
+    val halfW = headLen * 0.46f
     val pLeft = Offset(tipPt.x - dx * wingBack + px * halfW, tipPt.y - dy * wingBack + py * halfW)
     val pRight = Offset(tipPt.x - dx * wingBack - px * halfW, tipPt.y - dy * wingBack - py * halfW)
 
@@ -681,4 +732,105 @@ private fun DrawScope.drawKnitArrowStrip(
     }
     drawPath(chev, arrowInk, style = Stroke(aStroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
+
+private fun DrawScope.drawArrowHoldSightline(
+    arrow: ArrowEntity,
+    allArrows: List<ArrowEntity>,
+    obstacles: List<ObstacleEntity>,
+    cols: Int,
+    rows: Int,
+    ox: Float,
+    oy: Float,
+    cell: Float,
+    accent: Color,
+    frameTimeMs: Long
+) {
+    val head = arrow.cells.last()
+    val dx = arrow.dir.dx
+    val dy = arrow.dir.dy
+
+    val arrowOcc = HashSet<Long>(allArrows.size * 6)
+    for (other in allArrows) {
+        if (other.id == arrow.id) continue
+        for (c in other.cells) {
+            arrowOcc.add((c[0].toLong() shl 32) or (c[1].toLong() and 0xFFFFFFFFL))
+        }
+    }
+    val obsOcc = HashSet<Long>(obstacles.size)
+    for (ob in obstacles) {
+        obsOcc.add((ob.x.toLong() shl 32) or (ob.y.toLong() and 0xFFFFFFFFL))
+    }
+
+    var cx = head[0] + dx
+    var cy = head[1] + dy
+    var stopX = head[0].toFloat()
+    var stopY = head[1].toFloat()
+    var hitKind = "exit" // exit | arrow | obstacle
+
+    while (cx in 0 until cols && cy in 0 until rows) {
+        val key = (cx.toLong() shl 32) or (cy.toLong() and 0xFFFFFFFFL)
+        if (key in obsOcc) {
+            // Stop cleanly AT the obstacle tile — never reveal what the obstacle does!
+            stopX = cx.toFloat()
+            stopY = cy.toFloat()
+            hitKind = "obstacle"
+            break
+        }
+        if (key in arrowOcc) {
+            stopX = cx.toFloat()
+            stopY = cy.toFloat()
+            hitKind = "arrow"
+            break
+        }
+        stopX = cx.toFloat()
+        stopY = cy.toFloat()
+        cx += dx
+        cy += dy
+    }
+
+    if (hitKind == "exit") {
+        stopX += dx * 0.65f
+        stopY += dy * 0.65f
+    }
+
+    val startPt = Offset(ox + (head[0] + 0.5f) * cell, oy + (head[1] + 0.5f) * cell)
+    val endPt = Offset(ox + (stopX + 0.5f) * cell, oy + (stopY + 0.5f) * cell)
+    val beamColor = when (hitKind) {
+        "exit" -> Color(0xFF43A047)
+        "obstacle" -> Color(0xFFFFB300)
+        else -> Color(0xFFD32F2F)
+    }
+    val pulse = 0.72f + 0.28f * sin((frameTimeMs % 800L) / 800f * 2f * PI.toFloat())
+    val phase = -((frameTimeMs % 900L) / 900f) * cell * 0.6f
+
+    // Soft outer glow
+    drawLine(
+        color = beamColor.copy(alpha = 0.20f * pulse),
+        start = startPt,
+        end = endPt,
+        strokeWidth = max(4f, cell * 0.24f),
+        cap = StrokeCap.Round
+    )
+    // Crisp animated dashed center line
+    drawLine(
+        color = beamColor.copy(alpha = 0.88f * pulse),
+        start = startPt,
+        end = endPt,
+        strokeWidth = max(2f, cell * 0.09f),
+        cap = StrokeCap.Round,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(cell * 0.22f, cell * 0.16f), phase)
+    )
+    // Stop marker ring/dot
+    drawCircle(
+        color = beamColor.copy(alpha = 0.92f),
+        radius = max(3.5f, cell * 0.16f),
+        center = endPt
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.85f),
+        radius = max(1.5f, cell * 0.065f),
+        center = endPt
+    )
+}
+
 

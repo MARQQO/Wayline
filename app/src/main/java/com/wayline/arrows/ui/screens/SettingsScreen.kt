@@ -30,6 +30,7 @@ fun SettingsScreen(
     onSelectTheme: (AppTheme) -> Unit,
     onToggleVibration: (Boolean) -> Unit,
     onToggleSound: (Boolean) -> Unit,
+    onGridOpacityChange: (Float) -> Unit = {},
     onBack: () -> Unit
 ) {
     val colors = LocalWaylineColors.current
@@ -86,6 +87,41 @@ fun SettingsScreen(
                         Box(Modifier.size(22.dp).clip(CircleShape).background(preview.primaryAction))
                     }
                 }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Text("Board Grid", color = colors.textSecondary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.surfaceElevated)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Grid Opacity", color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Min matches classic soft paper grid", color = colors.textSecondary, fontSize = 12.sp)
+                    }
+                    val pct = (save.gridOpacity.coerceIn(0f, 1f) * 100).toInt()
+                    Text(
+                        text = if (pct == 0) "Min" else "$pct%",
+                        color = colors.titleAccent,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Slider(
+                    value = save.gridOpacity.coerceIn(0f, 1f),
+                    onValueChange = onGridOpacityChange,
+                    valueRange = 0f..1f
+                )
             }
 
             Spacer(Modifier.height(4.dp))

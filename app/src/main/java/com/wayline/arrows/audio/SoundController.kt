@@ -131,6 +131,42 @@ class SoundController {
         }
     }
 
+    fun playSplashIntro(enabled: Boolean) {
+        if (!enabled) return
+        executor.execute {
+            // Warm architectural 3-note rising chime + shimmer tail (~2.4s)
+            val totalSec = 2.35
+            val count = (sampleRate * totalSec).toInt()
+            val buf = ShortArray(count)
+            val chord = doubleArrayOf(261.63, 392.00, 523.25, 659.25, 783.99) // C4 G4 C5 E5 G5
+            val starts = doubleArrayOf(0.18, 0.42, 0.68, 0.96, 1.24)
+            for (i in 0 until count) {
+                val t = i.toDouble() / sampleRate
+                var sample = 0.0
+                // Soft airy rise sweep in opening 0.9s
+                if (t < 1.1) {
+                    val riseEnv = sin((t / 1.1) * PI) * 0.14
+                    val riseFreq = 180.0 + t * 240.0
+                    sample += sin(2.0 * PI * riseFreq * t) * riseEnv
+                }
+                // Warm bell-like arpeggio notes with gentle harmonics
+                for (n in chord.indices) {
+                    val st = starts[n]
+                    if (t >= st) {
+                        val lt = t - st
+                        val env = (1.0 - exp(-lt * 26.0)) * exp(-lt * 2.2)
+                        val f = chord[n]
+                        sample += (sin(2.0 * PI * f * lt) * 0.24 + sin(2.0 * PI * f * 2.0 * lt) * 0.07) * env
+                    }
+                }
+                // Gentle final fade-out
+                val fadeOut = if (t > totalSec - 0.35) ((totalSec - t) / 0.35).coerceIn(0.0, 1.0) else 1.0
+                buf[i] = (sample * fadeOut * 16500).toInt().coerceIn(-32767, 32767).toShort()
+            }
+            playPcm(buf)
+        }
+    }
+
     private fun playPcm(pcm: ShortArray) {
         try {
             val track = AudioTrack.Builder()

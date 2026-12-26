@@ -1,0 +1,7 @@
+{
+  "latestVersionCode": 8,
+  "latestVersionName": "1.5.0",
+  "minSupportedVersionCode": 6,
+  "apkUrl": "https://github.com/MARQQO/Wayline/releases/download/v1.5.0/Wayline-v1.5.0-debug.apk",
+  "changelog": "80 bigger real-life pixel-art levels scattered randomly across Levels 20-1000 with longer tails, 3s premium intro with sound, press-and-hold path preview, centered arrowheads, Grid Opacity slider, and direct in-app auto-updater."
+}

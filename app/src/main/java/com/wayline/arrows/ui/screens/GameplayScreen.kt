@@ -250,6 +250,7 @@ fun GameplayScreen(
                     mistakedArrowIds = ui.mistakedArrowIds,
                     hintArrowId = ui.hintArrowId,
                     showGrid = ui.save.showGrid,
+                    gridOpacity = ui.save.gridOpacity,
                     isPaused = ui.isPaused || ui.isOutOfHearts || ui.isLevelComplete || ui.showCodex,
                     zoomScale = zoomScale,
                     panOffset = panOffset,

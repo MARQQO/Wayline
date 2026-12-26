@@ -129,7 +129,8 @@ data class SaveState(
     val theme: AppTheme = AppTheme.PARCHMENT,
     val vibrationEnabled: Boolean = true,
     val soundEnabled: Boolean = true,
-    val showGrid: Boolean = true
+    val showGrid: Boolean = true,
+    val gridOpacity: Float = 0f
 )
 
 enum class AppScreen {
