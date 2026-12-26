@@ -157,7 +157,11 @@ fun MainMenuScreen(
                     .background(Brush.linearGradient(listOf(colors.dailyCardStart, colors.dailyCardEnd)))
                     .bounceClick(pressedScale = 0.96f, onClick = onStartDaily)
             ) {
-                ShimmerSheenOverlay(color = Color.White, periodMs = 4200)
+                ShimmerSheenOverlay(
+                    color = Color.White,
+                    periodMs = 4200,
+                    modifier = Modifier.matchParentSize()
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -288,7 +292,11 @@ fun MainMenuScreen(
                     .bounceClick(pressedScale = 0.95f, onClick = onContinue),
                 contentAlignment = Alignment.Center
             ) {
-                ShimmerSheenOverlay(color = Color.White, periodMs = 3000)
+                ShimmerSheenOverlay(
+                    color = Color.White,
+                    periodMs = 3000,
+                    modifier = Modifier.matchParentSize()
+                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center

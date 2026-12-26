@@ -341,7 +341,11 @@ fun CelebrationOverlay(
                         .bounceClick(onClick = onNextLevel),
                     contentAlignment = Alignment.Center
                 ) {
-                    ShimmerSheenOverlay(color = Color.White, periodMs = 2600)
+                    ShimmerSheenOverlay(
+                        color = Color.White,
+                        periodMs = 2600,
+                        modifier = Modifier.matchParentSize()
+                    )
                     Text(
                         text = when {
                             isCustomCppMode -> "Next C++ Swarm"

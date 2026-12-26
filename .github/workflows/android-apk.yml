@@ -50,20 +50,17 @@ jobs:
           name: WaylineArrows-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Attach APK to v1.6.0 Release
+      - name: Attach APK to v1.6.1 Release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Wayline-v1.6.0-debug.apk
-          if gh release view v1.6.0 >/dev/null 2>&1; then
-            gh release upload v1.6.0 Wayline-v1.6.0-debug.apk --clobber
+          cp app/build/outputs/apk/debug/app-debug.apk Wayline-v1.6.1-debug.apk
+          if gh release view v1.6.1 >/dev/null 2>&1; then
+            gh release upload v1.6.1 Wayline-v1.6.1-debug.apk --clobber
           else
-            gh release create v1.6.0 Wayline-v1.6.0-debug.apk --target main --title "Wayline v1.6.0 — Mega Animation, Sound FX & Liquid YouTube Portal" --notes "## Wayline v1.6.0 (Swarm & MegaCooking Audio-Visual Update)
-          - Removed past/future level jump access from Main Menu 5-node strip while keeping the exact same UI
-          - Tapping the node strip now plays a bubbling liquid splash sound & organic full-screen liquid wave transition directly to the @marqqo1 YouTube card in Settings (one more tap opens YouTube directly!)
-          - Grand Match Finish Celebration: 78-110 physics confetti streamers, golden shockwave rings, staggered bouncing Star 1->2->3 synced with bell pops, and live stats chips (Moves, Peak Combo, Misses)
-          - Full synthesized SFX overhaul: liquid splash, bubble pop, UI marimba tap, grid opacity slider tick, theme swoosh, undo rewind, hold sonar, hint sparkle, swarm whoosh, glass inspect, pause chimes, star pops, out-of-hearts drop & grand victory fanfare
-          - Smooth AnimatedContent screen transitions, ambient floating particles, shimmer CTAs, animated level progress bar, spring combo badge, and bouncy controls everywhere
-          - In-app auto-updater bumped to v1.6.0 (versionCode 9, N-2 freeze minSupportedVersionCode 7)"
+            gh release create v1.6.1 Wayline-v1.6.1-debug.apk --target main --title "Wayline v1.6.1 — Hotfix Main Menu Layout" --notes "## Wayline v1.6.1
+          - Fixed Daily Swarm Challenge card stretching full screen (changed ShimmerSheenOverlay from fillMaxSize() to matchParentSize())
+          - Restored exact compact Main Menu UI: Settings gear, Daily Swarm card, WAYLINE title, locked 5-node level strip (liquid portal -> @marqqo1 YouTube in Settings), and Play/Continue Level button
+          - Keeps all v1.6.0 animations, physics confetti celebration, and synthesized SFX intact"
           fi

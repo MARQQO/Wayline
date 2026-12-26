@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 9,
-  "latestVersionName": "1.6.0",
-  "minSupportedVersionCode": 7,
-  "apkUrl": "https://github.com/MARQQO/Wayline/releases/download/v1.6.0/Wayline-v1.6.0-debug.apk",
-  "changelog": "Mega Animation & Sound Update! Locked level node strip with liquid wave portal + water-drop sound straight to @marqqo1 in Settings (tap again for YouTube), grand physics confetti Match Finish celebration with bouncing stars, 14+ new synthesized SFX, animated combo badge, progress bar, ambient particles, and smooth screen transitions."
+  "latestVersionCode": 10,
+  "latestVersionName": "1.6.1",
+  "minSupportedVersionCode": 8,
+  "apkUrl": "https://github.com/MARQQO/Wayline/releases/download/v1.6.1/Wayline-v1.6.1-debug.apk",
+  "changelog": "Hotfix: fixed Daily Swarm Challenge card stretching full-screen on Main Menu — restores compact card, centered WAYLINE title, locked 5-node level strip (liquid portal to @marqqo1), and Play/Continue Level button."
 }

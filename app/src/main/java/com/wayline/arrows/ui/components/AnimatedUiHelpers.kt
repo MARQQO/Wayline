@@ -128,7 +128,7 @@ fun ShimmerSheenOverlay(
         ),
         label = "sheenX"
     )
-    Canvas(modifier = modifier.fillMaxSize()) {
+    Canvas(modifier = modifier) {
         val w = size.width
         val bandW = w * 0.28f
         val startX = progress * w - bandW * 0.5f
