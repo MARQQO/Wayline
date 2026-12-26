@@ -224,6 +224,13 @@ fun YoutubeRewardAdDialog(
 
     val webView = remember(currentVideoId) {
         WebView(context).apply {
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            isFocusable = true
+            isFocusableInTouchMode = true
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
@@ -235,7 +242,13 @@ fun YoutubeRewardAdDialog(
             settings.setSupportMultipleWindows(false)
             // Use clean mobile Chrome UA so YouTube serves a compatible HTML5 player
             settings.userAgentString = settings.userAgentString.replace("; wv", "")
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun getDefaultVideoPoster(): android.graphics.Bitmap {
+                    return android.graphics.Bitmap.createBitmap(
+                        1, 1, android.graphics.Bitmap.Config.ARGB_8888
+                    )
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun onReceivedError(
                     view: WebView?,
@@ -310,7 +323,7 @@ fun YoutubeRewardAdDialog(
               <meta name="referrer" content="strict-origin-when-cross-origin">
               <style>
                 html, body { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
-                #player { width:100vw; height:100vh; border:0; }
+                #player, iframe { position:fixed; inset:0; width:100%; height:100%; border:0; background:#000; }
               </style>
             </head>
             <body>
@@ -371,7 +384,9 @@ fun YoutubeRewardAdDialog(
             </html>
         """.trimIndent()
 
-        // Using our real verified GitHub Pages origin fixes YouTube Error 153 inside Android WebView!
+        webView.onResume()
+        webView.resumeTimers()
+        // Using our real verified origin fixes YouTube Error 153 inside Android WebView!
         webView.loadDataWithBaseURL(
             "https://marqqo.github.io/Wayline/",
             html,
@@ -381,41 +396,45 @@ fun YoutubeRewardAdDialog(
         )
 
         onDispose {
+            webView.onPause()
             webView.stopLoading()
             webView.destroy()
         }
     }
 
-    Dialog(
-        onDismissRequest = { showEarlyExitWarning = true },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-        ) {
-            AndroidView(
-                factory = { webView },
-                modifier = Modifier.fillMaxSize()
-            )
+    // Intercept back press while video overlay is visible
+    androidx.activity.compose.BackHandler(enabled = true) {
+        showEarlyExitWarning = true
+    }
 
-            // Non-skippable touch shield while playing
-            if (errorMessage == null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        )
-                )
-            }
+    // Render directly in the main Activity Window (NOT a separate Compose Dialog Window),
+    // which fixes black-screen HTML5 video with audio playing on ColorOS/MIUI/Samsung devices.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
+        AndroidView(
+            factory = { webView },
+            update = { view ->
+                view.onResume()
+                view.resumeTimers()
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Non-skippable touch shield while playing
+        if (errorMessage == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+            )
+        }
 
             Row(
                 modifier = Modifier
@@ -487,7 +506,6 @@ fun YoutubeRewardAdDialog(
                             Text("Close", color = Color.White)
                         }
                     }
-                }
             }
         }
     }

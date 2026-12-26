@@ -180,7 +180,8 @@ fun ArrowBoardCanvas(
             val entranceAge = (frameTimeMs - levelStartMs).coerceAtLeast(0L) / 1000f
             val recoilAge = (frameTimeMs - lastExitMs).coerceAtLeast(0L) / 1000f
 
-            // Active sculpted swarm arrows
+                // Active sculpted swarm arrows
+            val isKnitArt = level.style == "knit_art"
             for (arrow in activeArrows) {
                 val head = arrow.cells.last()
                 val distFromCenter = hypot((head[0] - boardCx).toDouble(), (head[1] - boardCy).toDouble()).toFloat() / maxRad
@@ -205,10 +206,15 @@ fun ArrowBoardCanvas(
 
                 var offsetPx = recoilPx
                 val isMistaked = arrow.id in mistakedArrowIds
+                val woolColor = if (isKnitArt && arrow.colorHex != null) {
+                    parseHexColor(arrow.colorHex) ?: colors.arrowPrimary
+                } else {
+                    colors.arrowPrimary
+                }
                 var tint = when {
                     arrow.id == hintArrowId -> colors.arrowHint
                     isMistaked -> colors.arrowError
-                    else -> colors.arrowPrimary
+                    else -> woolColor
                 }
 
                 if (blockedAnim != null && blockedAnim.arrowId == arrow.id) {
@@ -220,6 +226,20 @@ fun ArrowBoardCanvas(
                         arrow.dir.dy * bump + arrow.dir.dx * shake
                     )
                     tint = colors.arrowError
+                }
+
+                if (isKnitArt) {
+                    drawKnitArrowStrip(
+                        arrow = arrow,
+                        ox = ox + offsetPx.x,
+                        oy = oy + offsetPx.y,
+                        cell = cell,
+                        baseColor = tint,
+                        alpha = (0.35f + 0.65f * entryEased),
+                        isHint = arrow.id == hintArrowId,
+                        frameTimeMs = frameTimeMs
+                    )
+                    continue
                 }
 
                 val rawPts = arrow.cells.map { c ->
@@ -276,7 +296,7 @@ fun ArrowBoardCanvas(
                 val (trailSegs, _) = ArrowEngine.buildSlitherSegments(
                     ex.arrow, ex.exitWaypoints, (eased * totalTravel - 1.4f).coerceAtLeast(0f), ex.absorbedByPortal
                 )
-                val baseColor = colors.arrowPrimary
+                val baseColor = ex.arrow.colorHex?.let { parseHexColor(it) } ?: colors.arrowPrimary
                 val alpha = (1f - t * t).coerceIn(0f, 1f)
                 for (seg in trailSegs) {
                     if (seg.size >= 2) {
@@ -555,3 +575,110 @@ private fun hitTestArrowSegment(
     }
     return bestId
 }
+
+private fun parseHexColor(hex: String): Color? {
+    return try {
+        Color(android.graphics.Color.parseColor(hex))
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun DrawScope.drawKnitArrowStrip(
+    arrow: ArrowEntity,
+    ox: Float,
+    oy: Float,
+    cell: Float,
+    baseColor: Color,
+    alpha: Float,
+    isHint: Boolean,
+    frameTimeMs: Long
+) {
+    val fill = baseColor.copy(alpha = alpha)
+    val stitchLight = Color.White.copy(alpha = 0.22f * alpha)
+    val stitchDark = Color.Black.copy(alpha = 0.16f * alpha)
+    val inset = cell * 0.04f
+    val tileSize = (cell - inset * 2f).coerceAtLeast(1f)
+    val radius = androidx.compose.ui.geometry.CornerRadius(cell * 0.14f, cell * 0.14f)
+
+    // Subtle hint pulse outline
+    val hintPulse = if (isHint) 0.55f + 0.45f * sin((frameTimeMs % 1000L) / 1000f * 2f * PI.toFloat()) else 0f
+
+    for (c in arrow.cells) {
+        val left = ox + c[0] * cell + inset
+        val top = oy + c[1] * cell + inset
+
+        // Main wool block
+        drawRoundRect(
+            color = fill,
+            topLeft = Offset(left, top),
+            size = androidx.compose.ui.geometry.Size(tileSize, tileSize),
+            cornerRadius = radius
+        )
+
+        // Subtle knitted V-stitch texture inside each cell (two stacked knit loops)
+        val sw = max(1.0f, cell * 0.06f)
+        val cx = left + tileSize * 0.5f
+        val y1Top = top + tileSize * 0.24f
+        val y1Bot = top + tileSize * 0.48f
+        val y2Top = top + tileSize * 0.54f
+        val y2Bot = top + tileSize * 0.78f
+        val dx = tileSize * 0.26f
+
+        val v1 = Path().apply {
+            moveTo(cx - dx, y1Top)
+            lineTo(cx, y1Bot)
+            lineTo(cx + dx, y1Top)
+        }
+        val v2 = Path().apply {
+            moveTo(cx - dx, y2Top)
+            lineTo(cx, y2Bot)
+            lineTo(cx + dx, y2Top)
+        }
+        drawPath(v1, stitchDark, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(v2, stitchLight, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+        if (isHint) {
+            drawRoundRect(
+                color = Color(0xFFFFD54F).copy(alpha = 0.75f * hintPulse),
+                topLeft = Offset(left, top),
+                size = androidx.compose.ui.geometry.Size(tileSize, tileSize),
+                cornerRadius = radius,
+                style = Stroke(width = max(1.8f, cell * 0.09f))
+            )
+        }
+    }
+
+    // Crisp cream rounded badge + directional arrow inside the head cell (matches reference screenshot!)
+    val head = arrow.cells.last()
+    val hcx = ox + (head[0] + 0.5f) * cell
+    val hcy = oy + (head[1] + 0.5f) * cell
+    val badgeSize = tileSize * 0.68f
+    drawRoundRect(
+        color = Color(0xFFFFFAF0).copy(alpha = 0.94f * alpha),
+        topLeft = Offset(hcx - badgeSize / 2f, hcy - badgeSize / 2f),
+        size = androidx.compose.ui.geometry.Size(badgeSize, badgeSize),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(badgeSize * 0.28f, badgeSize * 0.28f)
+    )
+
+    val lum = 0.299f * baseColor.red + 0.587f * baseColor.green + 0.114f * baseColor.blue
+    val arrowInk = if (lum > 0.72f) Color(0xFF3E2723).copy(alpha = alpha) else baseColor.copy(alpha = alpha)
+    val dx = arrow.dir.dx.toFloat()
+    val dy = arrow.dir.dy.toFloat()
+    val px = -dy
+    val py = dx
+    val arm = badgeSize * 0.24f
+    val tip = Offset(hcx + dx * arm, hcy + dy * arm)
+    val tail = Offset(hcx - dx * arm, hcy - dy * arm)
+    val w1 = Offset(hcx + dx * (arm * 0.05f) + px * (arm * 0.85f), hcy + dy * (arm * 0.05f) + py * (arm * 0.85f))
+    val w2 = Offset(hcx + dx * (arm * 0.05f) - px * (arm * 0.85f), hcy + dy * (arm * 0.05f) - py * (arm * 0.85f))
+    val aStroke = max(1.4f, badgeSize * 0.15f)
+    drawLine(arrowInk, tail, tip, strokeWidth = aStroke, cap = StrokeCap.Round)
+    val chev = Path().apply {
+        moveTo(w1.x, w1.y)
+        lineTo(tip.x, tip.y)
+        lineTo(w2.x, w2.y)
+    }
+    drawPath(chev, arrowInk, style = Stroke(aStroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+

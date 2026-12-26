@@ -57,22 +57,9 @@ fun MainMenuScreen(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(colors.surfaceElevated)
-                    .clickable(onClick = onOpenCodex)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.MenuBook, contentDescription = "Obstacles", tint = colors.titleAccent, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(5.dp))
-                Text(text = "$unlockedObs/39", color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            }
-
             IconButton(
                 onClick = onOpenSettings,
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(colors.surfaceElevated)

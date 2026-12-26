@@ -54,7 +54,8 @@ enum class Direction(val dx: Int, val dy: Int) {
 data class ArrowEntity(
     val id: Int,
     @SerialName("c") val cells: List<List<Int>>,
-    @SerialName("d") val dir: Direction
+    @SerialName("d") val dir: Direction,
+    @SerialName("k") val colorHex: String? = null
 ) {
     val headX: Int get() = cells.last()[0]
     val headY: Int get() = cells.last()[1]
@@ -82,13 +83,14 @@ data class LevelData(
     val title: String = "",
     val tier: String = "mastery",
     val nativeHard: Boolean = false,
-    val unlocks: List<String> = emptyList()
+    val unlocks: List<String> = emptyList(),
+    val style: String = "classic"
 )
 
 @Serializable
 data class LevelPack(
-    val version: Int = 4,
-    val totalObstacles: Int = 39,
+    val version: Int = 5,
+    val totalObstacles: Int = 14,
     val levels: List<LevelData>,
     val dailies: List<LevelData>
 )

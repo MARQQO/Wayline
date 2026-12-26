@@ -141,9 +141,6 @@ fun GameplayScreen(
                 }
 
                 Row {
-                    IconButton(onClick = onOpenCodex, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Rounded.MenuBook, contentDescription = "Obstacle Codex", tint = colors.titleAccent)
-                    }
                     IconButton(onClick = onCycleTheme, modifier = Modifier.size(38.dp)) {
                         Icon(Icons.Rounded.Palette, contentDescription = "Theme", tint = colors.textPrimary)
                     }

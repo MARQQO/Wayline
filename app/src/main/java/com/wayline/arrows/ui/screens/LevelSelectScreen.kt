@@ -75,16 +75,11 @@ fun LevelSelectScreen(
                 Column {
                     Text("1,000 Levels", color = colors.titleAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "${ObstacleCatalog.unlockedAt(save.highestUnlockedLevel).size}/39 obstacles unlocked",
+                        "80 Pixel-Art Shapes · 14 High-Level Obstacles",
                         color = colors.textSecondary,
                         fontSize = 11.sp
                     )
                 }
-            }
-            TextButton(onClick = onOpenCodex) {
-                Icon(Icons.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.titleAccent)
-                Spacer(Modifier.width(4.dp))
-                Text("Codex", color = colors.titleAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
         HorizontalDivider(color = colors.divider)
