@@ -8,13 +8,13 @@ import org.junit.Test
 class ArrowEngineTest {
 
     @Test
-    fun obstacleCatalogHas39DistinctObstaclesAllUnlockedByLevel50() {
+    fun obstacleCatalogHas14CuratedObstaclesAllUnlockedByLevel50() {
         val all = ObstacleCatalog.all
-        assertTrue("Expected 35+ obstacles, got ${all.size}", all.size >= 35)
-        assertEquals(39, all.size)
-        assertEquals(39, all.map { it.code }.toSet().size)
+        assertTrue("Expected 10-15 curated obstacles, got ${all.size}", all.size in 10..15)
+        assertEquals(14, all.size)
+        assertEquals(14, all.map { it.code }.toSet().size)
         assertTrue(all.all { it.unlockLevel in 1..50 })
-        assertEquals(39, ObstacleCatalog.unlockedAt(50).size)
+        assertEquals(14, ObstacleCatalog.unlockedAt(50).size)
     }
 
     @Test
