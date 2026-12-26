@@ -53,6 +53,7 @@ fun ArrowBoardCanvas(
     onTransformChange: (Float, Offset) -> Unit,
     onArrowTap: (Int) -> Unit,
     onObstacleTap: (ObstacleEntity) -> Unit,
+    onHoldPreview: () -> Unit = {},
     onPruneAnims: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -114,6 +115,7 @@ fun ArrowBoardCanvas(
                         if (hitId != null) {
                             previewArrowId = hitId
                             previewStartedMs = System.currentTimeMillis()
+                            onHoldPreview()
                         } else {
                             previewArrowId = null
                         }

@@ -1,6 +1,16 @@
 package com.wayline.arrows.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,8 +38,10 @@ import androidx.compose.ui.unit.sp
 import com.wayline.arrows.model.ObstacleCatalog
 import com.wayline.arrows.model.ObstacleEntity
 import com.wayline.arrows.ui.components.ArrowBoardCanvas
+import com.wayline.arrows.ui.components.CelebrationOverlay
 import com.wayline.arrows.ui.components.HeartIndicator
 import com.wayline.arrows.ui.components.ObstacleIconBadge
+import com.wayline.arrows.ui.components.bounceClick
 import com.wayline.arrows.ui.theme.LocalWaylineColors
 import com.wayline.arrows.ui.viewmodel.GameUiState
 import kotlinx.coroutines.delay
@@ -40,6 +53,7 @@ fun GameplayScreen(
     onBack: () -> Unit,
     onArrowTap: (Int) -> Unit,
     onObstacleTap: (ObstacleEntity) -> Unit,
+    onHoldPreview: () -> Unit = {},
     onClearInspected: () -> Unit,
     onDismissUnlock: () -> Unit,
     onOpenCodex: () -> Unit,
@@ -51,6 +65,7 @@ fun GameplayScreen(
     onTogglePause: () -> Unit,
     onRestart: () -> Unit,
     onNextLevel: () -> Unit,
+    onStarPop: (Int) -> Unit = {},
     hasNextLevel: Boolean,
     isLoadingHintVideo: Boolean = false,
     onCycleTheme: () -> Unit,
@@ -151,6 +166,27 @@ fun GameplayScreen(
             }
             HorizontalDivider(color = colors.divider)
 
+            // Smooth animated level completion progress bar
+            val totalCount = level.arrows.size.coerceAtLeast(1)
+            val clearedFrac by animateFloatAsState(
+                targetValue = ((totalCount - ui.activeArrows.size).toFloat() / totalCount).coerceIn(0f, 1f),
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                label = "levelProgress"
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(colors.divider.copy(alpha = 0.45f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(clearedFrac)
+                        .background(colors.titleAccent)
+                )
+            }
+
             // Status strip: Hearts, state indicators (key/switch), Combo, Zoom reset, Restart, Pause
             Row(
                 modifier = Modifier
@@ -175,9 +211,31 @@ fun GameplayScreen(
                             Text("SW ON", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = colors.textPrimary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                         }
                     }
-                    if (ui.comboCount >= 2) {
-                        Surface(color = colors.titleAccent.copy(alpha = 0.20f), shape = RoundedCornerShape(8.dp)) {
-                            Text("×${ui.comboCount}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = colors.titleAccent, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    AnimatedVisibility(
+                        visible = ui.comboCount >= 2,
+                        enter = scaleIn(spring(dampingRatio = Spring.DampingRatioHighBouncy)) + fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        val comboPop = remember { Animatable(1f) }
+                        LaunchedEffect(ui.comboCount) {
+                            comboPop.snapTo(1.32f)
+                            comboPop.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium))
+                        }
+                        Surface(
+                            color = colors.titleAccent.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = comboPop.value
+                                scaleY = comboPop.value
+                            }
+                        ) {
+                            Text(
+                                "×${ui.comboCount}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colors.titleAccent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
                         }
                     }
                 }
@@ -201,7 +259,11 @@ fun GameplayScreen(
             }
 
             // New Obstacle Unlock Banner (Levels 1..50)
-            AnimatedVisibility(visible = ui.newlyUnlocked.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = ui.newlyUnlocked.isNotEmpty(),
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut()
+            ) {
                 val info = ui.newlyUnlocked.firstOrNull()
                 if (info != null) {
                     Row(
@@ -211,7 +273,7 @@ fun GameplayScreen(
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(info.accentHex).copy(alpha = 0.14f))
                             .border(1.dp, Color(info.accentHex).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                            .clickable(onClick = onDismissUnlock)
+                            .bounceClick(pressedScale = 0.96f, onClick = onDismissUnlock)
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -219,7 +281,7 @@ fun GameplayScreen(
                         ObstacleIconBadge(code = info.code, modifier = Modifier.size(34.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "NEW OBSTACLE (${ObstacleCatalog.unlockedAt(level.id).size}/39): ${info.name}",
+                                text = "NEW OBSTACLE (${ObstacleCatalog.unlockedAt(level.id).size}/${ObstacleCatalog.all.size}): ${info.name}",
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 12.sp
@@ -257,48 +319,63 @@ fun GameplayScreen(
                     onTransformChange = { s, p -> zoomScale = s; panOffset = p },
                     onArrowTap = onArrowTap,
                     onObstacleTap = onObstacleTap,
+                    onHoldPreview = onHoldPreview,
                     onPruneAnims = onPruneAnims
                 )
 
-                // Obstacle Tap Inspector Mini-Card
-                if (ui.inspectedObstacle != null) {
-                    val info = ObstacleCatalog.get(ui.inspectedObstacle.type)
-                    Surface(
-                        color = colors.surfaceElevated,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 8.dp, start = 16.dp, end = 16.dp)
-                            .shadow(8.dp, RoundedCornerShape(14.dp))
-                            .clickable(onClick = onClearInspected)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                // Obstacle Tap Inspector Mini-Card with smooth slide/scale pop
+                AnimatedVisibility(
+                    visible = ui.inspectedObstacle != null,
+                    enter = slideInVertically { -it / 2 } + fadeIn(tween(180)) + scaleIn(initialScale = 0.92f),
+                    exit = fadeOut(tween(160)),
+                    modifier = Modifier.align(Alignment.TopCenter)
+                ) {
+                    val ob = ui.inspectedObstacle
+                    if (ob != null) {
+                        val info = ObstacleCatalog.get(ob.type)
+                        Surface(
+                            color = colors.surfaceElevated,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .padding(top = 8.dp, start = 16.dp, end = 16.dp)
+                                .shadow(8.dp, RoundedCornerShape(14.dp))
+                                .bounceClick(pressedScale = 0.95f, onClick = onClearInspected)
                         ) {
-                            ObstacleIconBadge(code = info.code, modifier = Modifier.size(30.dp))
-                            Column {
-                                Text("${info.name} (Lv ${info.unlockLevel})", color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text(info.description, color = colors.textSecondary, fontSize = 11.sp)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                ObstacleIconBadge(code = info.code, modifier = Modifier.size(30.dp))
+                                Column {
+                                    Text("${info.name} (Lv ${info.unlockLevel})", color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(info.description, color = colors.textSecondary, fontSize = 11.sp)
+                                }
                             }
                         }
                     }
                 }
 
-                if (ui.toastMessage != null) {
-                    Surface(
-                        color = colors.textPrimary.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)
-                    ) {
-                        Text(
-                            text = ui.toastMessage,
-                            color = colors.surfaceElevated,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
+                AnimatedVisibility(
+                    visible = ui.toastMessage != null,
+                    enter = slideInVertically { it } + fadeIn(tween(180)),
+                    exit = slideOutVertically { it } + fadeOut(tween(160)),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                ) {
+                    if (ui.toastMessage != null) {
+                        Surface(
+                            color = colors.textPrimary.copy(alpha = 0.92f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        ) {
+                            Text(
+                                text = ui.toastMessage,
+                                color = colors.surfaceElevated,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -376,56 +453,26 @@ fun GameplayScreen(
         }
 
         if (ui.isLevelComplete) {
-            ModalOverlay(
+            CelebrationOverlay(
                 title = when {
                     ui.isDailyMode -> "Daily Complete!"
                     ui.isCustomCppMode -> "C++ Swarm Cleared!"
                     else -> "Level ${level.id} Cleared"
-                }
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                    for (s in 1..3) {
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = if (s <= ui.earnedStars) colors.starGold else colors.divider,
-                            modifier = Modifier.size(40.dp)
-                        )
-                    }
-                }
-                if (level.id < 50 && !ui.isDailyMode && !ui.isCustomCppMode) {
-                    val nextUnlocks = ObstacleCatalog.newlyUnlockedOn(level.id + 1)
-                    if (nextUnlocks.isNotEmpty()) {
-                        Text(
-                            "Next unlocks: ${nextUnlocks.joinToString { it.name }}",
-                            color = colors.titleAccent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Button(
-                    onClick = onNextLevel,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.primaryAction)
-                ) {
-                    Text(
-                        when {
-                            ui.isCustomCppMode -> "Next C++ Swarm"
-                            hasNextLevel -> "Next Level"
-                            else -> "Home"
-                        },
-                        color = colors.primaryActionText,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onRestart, modifier = Modifier.fillMaxWidth()) {
-                    Text("Replay", color = colors.textSecondary)
-                }
-            }
+                },
+                subtitle = level.title.ifBlank { null },
+                earnedStars = ui.earnedStars,
+                levelId = level.id,
+                movesMade = ui.moveCount,
+                mistakesMade = ui.mistakesMade,
+                peakCombo = ui.peakCombo,
+                isMegaCelebration = ui.isDailyMode || level.style == "knit_art" || level.milestone,
+                isDailyMode = ui.isDailyMode,
+                isCustomCppMode = ui.isCustomCppMode,
+                hasNextLevel = hasNextLevel,
+                onStarPop = onStarPop,
+                onNextLevel = onNextLevel,
+                onReplay = onRestart
+            )
         }
     }
 }
@@ -441,10 +488,11 @@ private fun FloatingControlCircle(
     onClick: () -> Unit
 ) {
     val colors = LocalWaylineColors.current
-    Box(contentAlignment = Alignment.TopEnd) {
+    Box(
+        contentAlignment = Alignment.TopEnd,
+        modifier = Modifier.bounceClick(pressedScale = 0.87f, enabled = enabled, onClick = onClick)
+    ) {
         Surface(
-            onClick = onClick,
-            enabled = enabled,
             shape = CircleShape,
             color = colors.surfaceElevated,
             modifier = Modifier
@@ -489,14 +537,31 @@ private fun ModalOverlay(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = LocalWaylineColors.current
+    val scale = remember { Animatable(0.84f) }
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        alpha.animateTo(1f, tween(180))
+    }
+    LaunchedEffect(Unit) {
+        scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+    }
     Box(
-        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f * alpha.value)),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             color = colors.surfaceElevated,
             shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.fillMaxWidth(0.84f).shadow(16.dp, RoundedCornerShape(24.dp))
+            modifier = Modifier
+                .fillMaxWidth(0.84f)
+                .graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                    this.alpha = alpha.value
+                }
+                .shadow(16.dp, RoundedCornerShape(24.dp))
         ) {
             Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text = title, color = colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)

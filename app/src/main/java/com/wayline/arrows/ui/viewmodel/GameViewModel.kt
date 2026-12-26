@@ -73,6 +73,7 @@ data class GameUiState(
     val lastExitCenterY: Float = 0f,
     val lastExitMs: Long = 0L,
     val comboCount: Int = 0,
+    val peakCombo: Int = 0,
     val exitingArrows: List<ExitingArrowAnim> = emptyList(),
     val bursts: List<ParticleBurst> = emptyList(),
     val blockedAnim: BlockedArrowAnim? = null,
@@ -154,15 +155,51 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun openLevelSelect() { _ui.update { it.copy(screen = AppScreen.LEVEL_SELECT) } }
-    fun openSettings() { _ui.update { it.copy(screen = AppScreen.SETTINGS) } }
+    fun openLevelSelect() {
+        sound.playUiTap(_ui.value.save.soundEnabled)
+        _ui.update { it.copy(screen = AppScreen.LEVEL_SELECT) }
+    }
+    fun openSettings() {
+        sound.playUiTap(_ui.value.save.soundEnabled, bright = true)
+        _ui.update { it.copy(screen = AppScreen.SETTINGS) }
+    }
     fun openCodex() { _ui.update { it.copy(showCodex = true) } }
     fun closeCodex() { _ui.update { it.copy(showCodex = false) } }
-    fun dismissUnlockBanner() { _ui.update { it.copy(newlyUnlocked = emptyList()) } }
+    fun dismissUnlockBanner() {
+        sound.playUiTap(_ui.value.save.soundEnabled)
+        _ui.update { it.copy(newlyUnlocked = emptyList()) }
+    }
     fun clearInspectedObstacle() { _ui.update { it.copy(inspectedObstacle = null) } }
     fun clearToast() { _ui.update { it.copy(toastMessage = null) } }
 
+    fun playUiTapSound() {
+        sound.playUiTap(_ui.value.save.soundEnabled)
+        haptics.onUiTick(_ui.value.save.vibrationEnabled)
+    }
+
+    fun playLiquidSplashSound() {
+        sound.playLiquidSplash(_ui.value.save.soundEnabled)
+        haptics.onLiquidDrop(_ui.value.save.vibrationEnabled)
+    }
+
+    fun playLiquidPopSound() {
+        sound.playLiquidPop(_ui.value.save.soundEnabled)
+        haptics.onUiTick(_ui.value.save.vibrationEnabled)
+    }
+
+    fun playHoldPreviewSound() {
+        sound.playHoldPreview(_ui.value.save.soundEnabled)
+        haptics.onUiTick(_ui.value.save.vibrationEnabled)
+    }
+
+    fun playStarPopSound(starIndex1to3: Int) {
+        sound.playStarPop(_ui.value.save.soundEnabled, starIndex1to3)
+        haptics.onStarPop(_ui.value.save.vibrationEnabled, starIndex1to3)
+    }
+
     fun onObstacleTapped(ob: ObstacleEntity) {
+        sound.playObstacleInspect(_ui.value.save.soundEnabled)
+        haptics.onUiTick(_ui.value.save.vibrationEnabled)
         _ui.update { it.copy(inspectedObstacle = ob) }
     }
 
@@ -237,6 +274,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val updatedSave = _ui.value.save.copy(activeSession = newSess)
         saveManager.save(updatedSave)
         val unlocks = if (level.id <= 50) ObstacleCatalog.newlyUnlockedOn(level.id) else emptyList()
+        sound.playSwarmWhoosh(updatedSave.soundEnabled)
         _ui.update {
             it.copy(
                 screen = AppScreen.GAMEPLAY,
@@ -252,6 +290,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 canUndo = false,
                 levelStartMs = now,
                 comboCount = 0,
+                peakCombo = 0,
                 exitingArrows = emptyList(),
                 bursts = emptyList(),
                 blockedAnim = null,
@@ -293,6 +332,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun launchTransientLevel(level: LevelData, isDaily: Boolean, isCustomCpp: Boolean, dateKey: String) {
         undoStack.clear()
         val now = System.currentTimeMillis()
+        sound.playSwarmWhoosh(_ui.value.save.soundEnabled)
         _ui.update {
             it.copy(
                 screen = AppScreen.GAMEPLAY,
@@ -308,6 +348,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 canUndo = false,
                 levelStartMs = now,
                 comboCount = 0,
+                peakCombo = 0,
                 exitingArrows = emptyList(),
                 bursts = emptyList(),
                 blockedAnim = null,
@@ -336,6 +377,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (st.isPaused || st.isOutOfHearts || st.isLevelComplete) return
         val snap = undoStack.removeLastOrNull() ?: return
         haptics.onArrowExit(st.save.vibrationEnabled, heavy = false)
+        sound.playUndo(st.save.soundEnabled)
         val updatedSave = if (!st.isDailyMode && !st.isCustomCppMode) {
             st.save.copy(
                 activeSession = ActiveSessionState(
@@ -522,6 +564,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         hintArrowId = clearedHint,
                         inspectedObstacle = null,
                         comboCount = nextCombo,
+                        peakCombo = maxOf(it.peakCombo, nextCombo),
                         lastExitCenterX = headX,
                         lastExitCenterY = headY,
                         lastExitMs = now,
@@ -549,10 +592,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             haptics.onBlockedMistake(state.save.vibrationEnabled)
-            sound.playMistake(state.save.soundEnabled)
             val newHearts = (state.heartsRemaining - 1).coerceAtLeast(0)
             val newMistakes = state.mistakesMade + 1
             val outOfHearts = newHearts == 0
+            if (outOfHearts) sound.playOutOfHearts(state.save.soundEnabled)
+            else sound.playMistake(state.save.soundEnabled)
             val nextMistaked = state.mistakedArrowIds + arrowId
 
             val updatedSave = if (!state.isDailyMode && !state.isCustomCppMode) {
@@ -640,6 +684,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         } else st.save
         if (!st.isDailyMode && !st.isCustomCppMode) saveManager.save(updatedSave)
 
+        sound.playHintReveal(st.save.soundEnabled)
         _ui.update {
             it.copy(
                 save = updatedSave,
@@ -650,7 +695,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun togglePause() { _ui.update { it.copy(isPaused = !it.isPaused) } }
+    fun togglePause() {
+        val nextPaused = !_ui.value.isPaused
+        sound.playPauseToggle(_ui.value.save.soundEnabled, paused = nextPaused)
+        haptics.onUiTick(_ui.value.save.vibrationEnabled)
+        _ui.update { it.copy(isPaused = nextPaused) }
+    }
 
     fun restartCurrentLevel() {
         val st = _ui.value
@@ -684,6 +734,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun setTheme(theme: AppTheme) {
         val updated = _ui.value.save.copy(theme = theme)
         saveManager.save(updated)
+        sound.playThemeSwitch(updated.soundEnabled)
+        haptics.onUiTick(updated.vibrationEnabled)
         _ui.update { it.copy(save = updated) }
     }
 
@@ -695,24 +747,30 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun setVibration(enabled: Boolean) {
         val updated = _ui.value.save.copy(vibrationEnabled = enabled)
         saveManager.save(updated)
+        haptics.onUiTick(enabled)
         _ui.update { it.copy(save = updated) }
     }
 
     fun setSound(enabled: Boolean) {
         val updated = _ui.value.save.copy(soundEnabled = enabled)
         saveManager.save(updated)
+        if (enabled) sound.playUiTap(true, bright = true)
         _ui.update { it.copy(save = updated) }
     }
 
     fun toggleGrid() {
         val updated = _ui.value.save.copy(showGrid = !_ui.value.save.showGrid)
         saveManager.save(updated)
+        sound.playUiTap(updated.soundEnabled, bright = updated.showGrid)
+        haptics.onUiTick(updated.vibrationEnabled)
         _ui.update { it.copy(save = updated) }
     }
 
     fun setGridOpacity(opacity: Float) {
-        val updated = _ui.value.save.copy(gridOpacity = opacity.coerceIn(0f, 1f))
+        val clamped = opacity.coerceIn(0f, 1f)
+        val updated = _ui.value.save.copy(gridOpacity = clamped)
         saveManager.save(updated)
+        sound.playGridTick(updated.soundEnabled, clamped)
         _ui.update { it.copy(save = updated) }
     }
 

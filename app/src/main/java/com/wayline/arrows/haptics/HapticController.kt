@@ -42,4 +42,21 @@ class HapticController(context: Context) {
         val amps = intArrayOf(0, 90, 0, 130, 0, 180)
         vibrator.vibrate(VibrationEffect.createWaveform(timings, amps, -1))
     }
+
+    fun onLiquidDrop(enabled: Boolean) {
+        if (!enabled || vibrator?.hasVibrator() != true) return
+        val timings = longArrayOf(0, 18, 55, 14, 48, 22)
+        val amps = intArrayOf(0, 95, 0, 125, 0, 155)
+        vibrator.vibrate(VibrationEffect.createWaveform(timings, amps, -1))
+    }
+
+    fun onUiTick(enabled: Boolean) {
+        if (!enabled || vibrator?.hasVibrator() != true) return
+        vibrator.vibrate(VibrationEffect.createOneShot(10L, 55))
+    }
+
+    fun onStarPop(enabled: Boolean, starIndex: Int) {
+        if (!enabled || vibrator?.hasVibrator() != true) return
+        vibrator.vibrate(VibrationEffect.createOneShot((18 + starIndex * 6).toLong(), (90 + starIndex * 30).coerceAtMost(220)))
+    }
 }

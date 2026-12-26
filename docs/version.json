@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 8,
-  "latestVersionName": "1.5.0",
-  "minSupportedVersionCode": 6,
-  "apkUrl": "https://github.com/MARQQO/Wayline/releases/download/v1.5.0/Wayline-v1.5.0-debug.apk",
-  "changelog": "80 bigger real-life pixel-art levels scattered randomly across Levels 20-1000 with longer tails, 3s premium intro with sound, press-and-hold path preview, centered arrowheads, Grid Opacity slider, and direct in-app auto-updater."
+  "latestVersionCode": 9,
+  "latestVersionName": "1.6.0",
+  "minSupportedVersionCode": 7,
+  "apkUrl": "https://github.com/MARQQO/Wayline/releases/download/v1.6.0/Wayline-v1.6.0-debug.apk",
+  "changelog": "Mega Animation & Sound Update! Locked level node strip with liquid wave portal + water-drop sound straight to @marqqo1 in Settings (tap again for YouTube), grand physics confetti Match Finish celebration with bouncing stars, 14+ new synthesized SFX, animated combo badge, progress bar, ambient particles, and smooth screen transitions."
 }

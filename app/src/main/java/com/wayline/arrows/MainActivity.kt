@@ -5,6 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -16,8 +22,10 @@ import com.wayline.arrows.ads.MarqqoVideoConfig
 import com.wayline.arrows.ads.NoInternetHintDialog
 import com.wayline.arrows.ads.YoutubeRewardAdDialog
 import com.wayline.arrows.model.AppScreen
+import com.wayline.arrows.ui.components.LiquidTransitionOverlay
 import com.wayline.arrows.ui.components.ObstacleCodexDialog
 import com.wayline.arrows.ui.screens.*
+import com.wayline.arrows.ui.theme.LocalWaylineColors
 import com.wayline.arrows.ui.theme.WaylineTheme
 import com.wayline.arrows.ui.viewmodel.GameViewModel
 import com.wayline.arrows.update.AppUpdateInfo
@@ -39,86 +47,149 @@ class MainActivity : ComponentActivity() {
             var activeHintVideoId by remember { mutableStateOf<String?>(null) }
             var isLoadingHintVideo by remember { mutableStateOf(false) }
             var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+            var liquidTriggerNonce by remember { mutableIntStateOf(0) }
+            var focusYoutubeLiquid by remember { mutableStateOf(false) }
 
             LaunchedEffect(Unit) {
                 availableUpdate = AppUpdateManager.checkForUpdate(context)
             }
 
             WaylineTheme(theme = ui.save.theme) {
+                val colors = LocalWaylineColors.current
                 Box(modifier = Modifier.fillMaxSize()) {
-                    when (ui.screen) {
-                        AppScreen.SPLASH -> SplashIntroScreen(
-                            isRepeatLaunch = ui.save.hasLaunchedBefore,
-                            soundEnabled = ui.save.soundEnabled,
-                            onFinished = viewModel::finishSplash
-                        )
-                        AppScreen.MENU -> if (ui.isLoading) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator()
+                    AnimatedContent(
+                        targetState = ui.screen,
+                        transitionSpec = {
+                            (fadeIn(tween(260)) + scaleIn(initialScale = 0.97f, animationSpec = tween(260)))
+                                .togetherWith(fadeOut(tween(200)))
+                        },
+                        label = "screenTransition"
+                    ) { targetScreen ->
+                        when (targetScreen) {
+                            AppScreen.SPLASH -> SplashIntroScreen(
+                                isRepeatLaunch = ui.save.hasLaunchedBefore,
+                                soundEnabled = ui.save.soundEnabled,
+                                onFinished = viewModel::finishSplash
+                            )
+                            AppScreen.MENU -> if (ui.isLoading) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator()
+                                }
+                            } else {
+                                MainMenuScreen(
+                                    save = ui.save,
+                                    totalLevels = ui.totalLevels,
+                                    dailyDateKey = ui.dailyDateKey,
+                                    onContinue = {
+                                        viewModel.playUiTapSound()
+                                        viewModel.continueOrPlay()
+                                    },
+                                    onOpenLevels = {}, // Past/future level select intentionally disabled
+                                    onLiquidPortalToYoutube = {
+                                        if (liquidTriggerNonce == 0) {
+                                            viewModel.playLiquidSplashSound()
+                                            focusYoutubeLiquid = true
+                                            liquidTriggerNonce = 1
+                                        }
+                                    },
+                                    onStartDaily = {
+                                        viewModel.playUiTapSound()
+                                        viewModel.startDailyChallenge()
+                                    },
+                                    onOpenCodex = viewModel::openCodex,
+                                    onOpenSettings = {
+                                        focusYoutubeLiquid = false
+                                        viewModel.openSettings()
+                                    }
+                                )
                             }
-                        } else {
-                            MainMenuScreen(
+                            AppScreen.LEVEL_SELECT -> LevelSelectScreen(
                                 save = ui.save,
                                 totalLevels = ui.totalLevels,
-                                dailyDateKey = ui.dailyDateKey,
-                                onContinue = viewModel::continueOrPlay,
-                                onOpenLevels = viewModel::openLevelSelect,
-                                onStartDaily = viewModel::startDailyChallenge,
+                                onSelectLevel = viewModel::startLevel,
+                                onGenerateCustomCpp = viewModel::startCustomCppSwarm,
                                 onOpenCodex = viewModel::openCodex,
-                                onOpenSettings = viewModel::openSettings
+                                onBack = viewModel::openMenu
                             )
-                        }
-                        AppScreen.LEVEL_SELECT -> LevelSelectScreen(
-                            save = ui.save,
-                            totalLevels = ui.totalLevels,
-                            onSelectLevel = viewModel::startLevel,
-                            onGenerateCustomCpp = viewModel::startCustomCppSwarm,
-                            onOpenCodex = viewModel::openCodex,
-                            onBack = viewModel::openMenu
-                        )
-                        AppScreen.GAMEPLAY -> GameplayScreen(
-                            ui = ui,
-                            onBack = viewModel::openMenu,
-                            onArrowTap = viewModel::onArrowTapped,
-                            onObstacleTap = viewModel::onObstacleTapped,
-                            onClearInspected = viewModel::clearInspectedObstacle,
-                            onDismissUnlock = viewModel::dismissUnlockBanner,
-                            onOpenCodex = viewModel::openCodex,
-                            onUndo = viewModel::undoLastMove,
-                            onPruneAnims = viewModel::pruneFinishedAnimations,
-                            onToggleGrid = viewModel::toggleGrid,
-                            onHint = {
-                                if (!isLoadingHintVideo) {
-                                    if (!MarqqoVideoConfig.isInternetAvailable(context)) {
-                                        showNoInternetDialog = true
-                                    } else {
-                                        isLoadingHintVideo = true
-                                        scope.launch {
-                                            val videoId = MarqqoVideoConfig.pickWeightedRandomVideoId()
-                                            isLoadingHintVideo = false
-                                            activeHintVideoId = videoId
+                            AppScreen.GAMEPLAY -> GameplayScreen(
+                                ui = ui,
+                                onBack = {
+                                    viewModel.playUiTapSound()
+                                    viewModel.openMenu()
+                                },
+                                onArrowTap = viewModel::onArrowTapped,
+                                onObstacleTap = viewModel::onObstacleTapped,
+                                onHoldPreview = viewModel::playHoldPreviewSound,
+                                onClearInspected = viewModel::clearInspectedObstacle,
+                                onDismissUnlock = viewModel::dismissUnlockBanner,
+                                onOpenCodex = viewModel::openCodex,
+                                onUndo = viewModel::undoLastMove,
+                                onPruneAnims = viewModel::pruneFinishedAnimations,
+                                onToggleGrid = viewModel::toggleGrid,
+                                onHint = {
+                                    viewModel.playUiTapSound()
+                                    if (!isLoadingHintVideo) {
+                                        if (!MarqqoVideoConfig.isInternetAvailable(context)) {
+                                            showNoInternetDialog = true
+                                        } else {
+                                            isLoadingHintVideo = true
+                                            scope.launch {
+                                                val videoId = MarqqoVideoConfig.pickWeightedRandomVideoId()
+                                                isLoadingHintVideo = false
+                                                activeHintVideoId = videoId
+                                            }
                                         }
                                     }
+                                },
+                                onClearToast = viewModel::clearToast,
+                                onTogglePause = viewModel::togglePause,
+                                onRestart = {
+                                    viewModel.playUiTapSound()
+                                    viewModel.restartCurrentLevel()
+                                },
+                                onNextLevel = {
+                                    viewModel.playUiTapSound()
+                                    viewModel.goToNextLevel()
+                                },
+                                onStarPop = viewModel::playStarPopSound,
+                                hasNextLevel = viewModel.hasNextLevel(),
+                                isLoadingHintVideo = isLoadingHintVideo,
+                                onCycleTheme = viewModel::cycleTheme,
+                                onOpenSettings = {
+                                    focusYoutubeLiquid = false
+                                    viewModel.openSettings()
                                 }
-                            },
-                            onClearToast = viewModel::clearToast,
-                            onTogglePause = viewModel::togglePause,
-                            onRestart = viewModel::restartCurrentLevel,
-                            onNextLevel = viewModel::goToNextLevel,
-                            hasNextLevel = viewModel.hasNextLevel(),
-                            isLoadingHintVideo = isLoadingHintVideo,
-                            onCycleTheme = viewModel::cycleTheme,
-                            onOpenSettings = viewModel::openSettings
-                        )
-                        AppScreen.SETTINGS -> SettingsScreen(
-                            save = ui.save,
-                            onSelectTheme = viewModel::setTheme,
-                            onToggleVibration = viewModel::setVibration,
-                            onToggleSound = viewModel::setSound,
-                            onGridOpacityChange = viewModel::setGridOpacity,
-                            onBack = viewModel::openMenu
-                        )
+                            )
+                            AppScreen.SETTINGS -> SettingsScreen(
+                                save = ui.save,
+                                focusYoutubeLiquid = focusYoutubeLiquid,
+                                onSelectTheme = viewModel::setTheme,
+                                onToggleVibration = viewModel::setVibration,
+                                onToggleSound = viewModel::setSound,
+                                onGridOpacityChange = viewModel::setGridOpacity,
+                                onUiTapSound = viewModel::playUiTapSound,
+                                onLiquidArmSound = viewModel::playLiquidSplashSound,
+                                onLiquidOpenYoutubeSound = viewModel::playLiquidPopSound,
+                                onBack = {
+                                    focusYoutubeLiquid = false
+                                    viewModel.openMenu()
+                                }
+                            )
+                        }
                     }
+
+                    // Full-screen organic liquid wave transition from MainMenu 5-node strip -> Settings @marqqo1
+                    LiquidTransitionOverlay(
+                        triggerNonce = liquidTriggerNonce,
+                        primaryColor = colors.primaryAction,
+                        accentColor = colors.titleAccent,
+                        onPeakCovered = {
+                            viewModel.openSettings()
+                        },
+                        onFinished = {
+                            liquidTriggerNonce = 0
+                        }
+                    )
 
                     if (ui.showCodex) {
                         ObstacleCodexDialog(
