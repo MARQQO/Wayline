@@ -324,7 +324,7 @@ fun GameplayScreen(
                 )
 
                 // Obstacle Tap Inspector Mini-Card with smooth slide/scale pop
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = ui.inspectedObstacle != null,
                     enter = slideInVertically { -it / 2 } + fadeIn(tween(180)) + scaleIn(initialScale = 0.92f),
                     exit = fadeOut(tween(160)),
@@ -356,7 +356,7 @@ fun GameplayScreen(
                     }
                 }
 
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = ui.toastMessage != null,
                     enter = slideInVertically { it } + fadeIn(tween(180)),
                     exit = slideOutVertically { it } + fadeOut(tween(160)),
