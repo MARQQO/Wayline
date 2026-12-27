@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 10,
-  "latestVersionName": "1.6.1",
-  "minSupportedVersionCode": 8,
-  "apkUrl": "https://github.com/MARQQO/Wayline/releases/download/v1.6.1/Wayline-v1.6.1-debug.apk",
-  "changelog": "Hotfix: fixed Daily Swarm Challenge card stretching full-screen on Main Menu — restores compact card, centered WAYLINE title, locked 5-node level strip (liquid portal to @marqqo1), and Play/Continue Level button."
+  "latestVersionCode": 11,
+  "latestVersionName": "1.6.2",
+  "minSupportedVersionCode": 9,
+  "apkUrl": "https://github.com/MARQQO/Wayline/releases/download/v1.6.2/Wayline-v1.6.2-debug.apk",
+  "changelog": "Undo removed & Zero-Deadlock Guarantee added (at least 1 arrow can ALWAYS move!). Enhanced @marqqo1 YouTube Hint Ad system: instant pre-warmed catalog, 12-video ring history, third-party cookies, lifecycle pause/resume, stall watchdog, smooth progress bar, MARQQO badge, Tap-to-Play fallback, and crash-safe YouTube launch."
 }

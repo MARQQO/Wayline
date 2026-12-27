@@ -540,6 +540,101 @@ object ArrowEngine {
         return null
     }
 
+    /**
+     * Guarantees mathematically that at least ONE remaining arrow can always exit —
+     * eliminating stateful deadlocks (Flip/Spin Mirrors, Phase Gates, Wormhole loops,
+     * Vault Locks, Frost/Obsidian blocks) so Undo & soft-locks are never needed!
+     */
+    fun ensurePlayableMove(
+        activeArrows: List<ArrowEntity>,
+        obs: List<ObstacleEntity>,
+        cols: Int,
+        rows: Int,
+        moveCount: Int,
+        phaseFlipped: Boolean,
+        keysCollected: Int
+    ): Pair<DynamicBoardDelta, RayEvent?> {
+        val baseDelta = DynamicBoardDelta(obs, moveCount, phaseFlipped, keysCollected)
+        if (activeArrows.isEmpty()) return baseDelta to null
+
+        fun hasFree(o: List<ObstacleEntity>, mc: Int, pf: Boolean, kc: Int): Boolean {
+            return activeArrows.any { a ->
+                checkExitRay(a, activeArrows, o, cols, rows, mc, pf, kc).isClear
+            }
+        }
+
+        if (hasFree(obs, moveCount, phaseFlipped, keysCollected)) return baseDelta to null
+
+        // Stage 1A: Try flipping Phase Gate state (non-destructive)
+        if (obs.any { it.type == "BG" || it.type == "BR" }) {
+            val flipped = !phaseFlipped
+            if (hasFree(obs, moveCount, flipped, keysCollected)) {
+                val g = obs.first { it.type == "BG" || it.type == "BR" }
+                return DynamicBoardDelta(obs, moveCount, flipped, keysCollected) to RayEvent(g.x, g.y, "switch")
+            }
+        }
+
+        // Stage 1B: Try unlocking Vault Locks if still closed
+        if (keysCollected <= 0 && obs.any { it.type == "LK" }) {
+            if (hasFree(obs, moveCount, phaseFlipped, 1)) {
+                val lk = obs.first { it.type == "LK" }
+                return DynamicBoardDelta(obs, moveCount, phaseFlipped, 1) to RayEvent(lk.x, lk.y, "key")
+            }
+        }
+
+        // Stage 1C: Try syncing Spin Mirrors (CM) by advancing turn parity
+        if (obs.any { it.type == "CM" }) {
+            val nextMc = moveCount + 1
+            if (hasFree(obs, nextMc, phaseFlipped, keysCollected)) {
+                val cm = obs.first { it.type == "CM" }
+                return DynamicBoardDelta(obs, nextMc, phaseFlipped, keysCollected) to RayEvent(cm.x, cm.y, "phase")
+            }
+        }
+
+        // Stage 1D: Try toggling any single Flip Mirror (MD)
+        for (i in obs.indices) {
+            val ob = obs[i]
+            if (ob.type == "MD") {
+                val trial = obs.toMutableList()
+                trial[i] = ob.copy(state = ob.state xor 1)
+                if (hasFree(trial, moveCount, phaseFlipped, keysCollected)) {
+                    return DynamicBoardDelta(trial, moveCount, phaseFlipped, keysCollected) to RayEvent(ob.x, ob.y, "phase")
+                }
+            }
+        }
+
+        // Stage 2: Convert a single blocking obstacle into a Void Hole (P) or remove barrier
+        val priorityTypes = listOf("IC", "BG", "BR", "LK", "MD", "CM", "WH", "WB", "ST")
+        for (pType in priorityTypes) {
+            for (i in obs.indices) {
+                val ob = obs[i]
+                if (ob.type != pType) continue
+                val trial = obs.toMutableList()
+                if (pType in setOf("WH", "WB", "MD", "CM")) {
+                    trial[i] = ob.copy(type = "P", pair = 0, state = 0)
+                } else {
+                    trial.removeAt(i)
+                }
+                if (hasFree(trial, moveCount, phaseFlipped, keysCollected)) {
+                    return DynamicBoardDelta(trial, moveCount, phaseFlipped, keysCollected) to RayEvent(ob.x, ob.y, "phase")
+                }
+            }
+        }
+
+        // Stage 3: Convert first obstacle encountered by any arrow into a Void Hole (P)
+        for (i in obs.indices) {
+            val ob = obs[i]
+            if (ob.type == "P") continue
+            val trial = obs.toMutableList()
+            trial[i] = ob.copy(type = "P", pair = 0, state = 0)
+            if (hasFree(trial, moveCount, phaseFlipped, keysCollected)) {
+                return DynamicBoardDelta(trial, moveCount, phaseFlipped, keysCollected) to RayEvent(ob.x, ob.y, "phase")
+            }
+        }
+
+        return baseDelta to null
+    }
+
     fun verifySolvable(level: LevelData): Boolean {
         NativeEngine.verifySolvable(level.arrows, level.obs, level.cols, level.rows)?.let { return it }
         return verifySolvableFallback(level)

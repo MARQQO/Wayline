@@ -118,8 +118,19 @@ fun YoutubeFamilyCard(
                         onLiquidArm()
                     } else {
                         onOpenYoutube()
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(MarqqoVideoConfig.CHANNEL_URL))
-                        context.startActivity(intent)
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(MarqqoVideoConfig.CHANNEL_URL)).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(intent)
+                        } catch (_: Exception) {
+                            try {
+                                val fallback = Intent(Intent.ACTION_VIEW, Uri.parse(MarqqoVideoConfig.CHANNEL_FALLBACK_URL)).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(fallback)
+                            } catch (_: Exception) {}
+                        }
                     }
                 }
         ) {
@@ -224,8 +235,9 @@ fun YoutubeFamilyCard(
                         lineHeight = 20.sp
                     )
                     Spacer(modifier = Modifier.height(2.dp))
+                    val countLabel = if (MarqqoVideoConfig.cachedVideoCount >= 10) " · ${MarqqoVideoConfig.cachedVideoCount} videos" else ""
                     Text(
-                        text = if (isLiquidArmed) "@marqqo1 · Liquid Ready 💧" else "@marqqo1",
+                        text = if (isLiquidArmed) "@marqqo1 · Liquid Ready 💧" else "@marqqo1$countLabel",
                         color = colors.textSecondary,
                         fontSize = 13.sp,
                         fontWeight = if (isLiquidArmed) FontWeight.SemiBold else FontWeight.Normal,

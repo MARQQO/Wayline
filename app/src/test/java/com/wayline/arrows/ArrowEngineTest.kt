@@ -143,4 +143,27 @@ class ArrowEngineTest {
         assertTrue(2 in sess.mistakedArrowIds)
         assertFalse(1 in sess.mistakedArrowIds)
     }
+
+    @Test
+    fun ensurePlayableMoveAlwaysUnlocksDeadlockedState() {
+        val a1 = ArrowEntity(1, listOf(listOf(0, 2), listOf(1, 2)), Direction.RIGHT)
+        // Closed Phase Gate blocking the only arrow
+        val bgObs = listOf(ObstacleEntity(3, 2, "BG"))
+        assertFalse(ArrowEngine.checkExitRayFallback(a1, listOf(a1), bgObs, 6, 6, phaseFlipped = true).isClear)
+        val (safeBg, evBg) = ArrowEngine.ensurePlayableMove(listOf(a1), bgObs, 6, 6, 0, true, 0)
+        assertNotNull(evBg)
+        assertTrue(ArrowEngine.checkExitRayFallback(a1, listOf(a1), safeBg.obs, 6, 6, safeBg.moveCount, safeBg.phaseFlipped, safeBg.keysCollected).isClear)
+
+        // Closed Vault Lock blocking the only arrow
+        val lkObs = listOf(ObstacleEntity(3, 2, "LK"))
+        val (safeLk, evLk) = ArrowEngine.ensurePlayableMove(listOf(a1), lkObs, 6, 6, 0, false, 0)
+        assertNotNull(evLk)
+        assertTrue(ArrowEngine.checkExitRayFallback(a1, listOf(a1), safeLk.obs, 6, 6, safeLk.moveCount, safeLk.phaseFlipped, safeLk.keysCollected).isClear)
+
+        // Solid Obsidian Block blocking the only arrow
+        val stObs = listOf(ObstacleEntity(3, 2, "ST"))
+        val (safeSt, evSt) = ArrowEngine.ensurePlayableMove(listOf(a1), stObs, 6, 6, 0, false, 0)
+        assertNotNull(evSt)
+        assertTrue(ArrowEngine.checkExitRayFallback(a1, listOf(a1), safeSt.obs, 6, 6, safeSt.moveCount, safeSt.phaseFlipped, safeSt.keysCollected).isClear)
+    }
 }

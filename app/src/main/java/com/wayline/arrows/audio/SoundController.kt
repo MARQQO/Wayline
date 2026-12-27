@@ -218,23 +218,6 @@ class SoundController {
         }
     }
 
-    /** Soft reverse silk rewind sweep for Undo. */
-    fun playUndo(enabled: Boolean) {
-        if (!enabled) return
-        executor.execute {
-            val totalSec = 0.16
-            val count = (sampleRate * totalSec).toInt()
-            val buf = ShortArray(count)
-            for (i in 0 until count) {
-                val t = i.toDouble() / sampleRate
-                val env = (1.0 - exp(-t * 120.0)) * exp(-t * 19.0)
-                val freq = (660.0 - t * 2100.0).coerceAtLeast(220.0)
-                buf[i] = softClip((sin(2.0 * PI * freq * t) * 0.56 + sin(2.0 * PI * freq * 1.5 * t) * 0.18) * env * 0.72)
-            }
-            playPcm(buf)
-        }
-    }
-
     /** Soft crystalline sonar ping when long-pressing an arrow to preview its path. */
     fun playHoldPreview(enabled: Boolean) {
         if (!enabled) return

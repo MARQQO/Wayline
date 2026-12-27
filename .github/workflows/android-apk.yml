@@ -50,17 +50,23 @@ jobs:
           name: WaylineArrows-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Attach APK to v1.6.1 Release
+      - name: Attach APK to v1.6.2 Release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Wayline-v1.6.1-debug.apk
-          if gh release view v1.6.1 >/dev/null 2>&1; then
-            gh release upload v1.6.1 Wayline-v1.6.1-debug.apk --clobber
+          cp app/build/outputs/apk/debug/app-debug.apk Wayline-v1.6.2-debug.apk
+          if gh release view v1.6.2 >/dev/null 2>&1; then
+            gh release upload v1.6.2 Wayline-v1.6.2-debug.apk --clobber
           else
-            gh release create v1.6.1 Wayline-v1.6.1-debug.apk --target main --title "Wayline v1.6.1 — Hotfix Main Menu Layout" --notes "## Wayline v1.6.1
-          - Fixed Daily Swarm Challenge card stretching full screen (changed ShimmerSheenOverlay from fillMaxSize() to matchParentSize())
-          - Restored exact compact Main Menu UI: Settings gear, Daily Swarm card, WAYLINE title, locked 5-node level strip (liquid portal -> @marqqo1 YouTube in Settings), and Play/Continue Level button
-          - Keeps all v1.6.0 animations, physics confetti celebration, and synthesized SFX intact"
+            gh release create v1.6.2 Wayline-v1.6.2-debug.apk --target main --title "Wayline v1.6.2 — Zero-Deadlock (No Undo) & Enhanced MARQQO Ad System" --notes "## Wayline v1.6.2
+          - Completely removed the Undo system (UI button, stack, and soft-lock prompts)
+          - Guaranteed at every single move (start, resume, clear, and hint) that at least ONE arrow is ALWAYS movable via smart automatic deadlock relief (Phase Gate flip, Vault unlock, Spin/Flip Mirror sync, or Void Hole relief)
+          - Major @marqqo1 YouTube Hint Ad system overhaul & bug fixes:
+            - Silent background catalog pre-warming for instant video launch
+            - Fixed retry bug (now pulls from full live 77+ video pool with 12-video ring anti-repeat history)
+            - Fixed WebView stale callback leak, added lifecycle pause/resume, RenderProcessGone recovery, and third-party cookie support
+            - Added buffering/stall watchdog (11s load / 12s stall auto-switch), smooth bottom progress bar, MARQQO branding badge, and autoplay Tap-to-Play fallback
+            - Crash-safe YouTube launch intent + live video count inside Settings @marqqo1 card
+          - N-2 auto-updater bumped to v1.6.2 (versionCode 11, minSupportedVersionCode 9)"
           fi

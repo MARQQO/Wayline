@@ -45,14 +45,6 @@ data class ParticleBurst(
     val startTimeMs: Long
 )
 
-data class BoardSnapshot(
-    val activeArrows: List<ArrowEntity>,
-    val activeObstacles: List<ObstacleEntity>,
-    val moveCount: Int,
-    val phaseFlipped: Boolean,
-    val keysCollected: Int
-)
-
 data class GameUiState(
     val isLoading: Boolean = true,
     val totalLevels: Int = 1000,
@@ -67,7 +59,6 @@ data class GameUiState(
     val moveCount: Int = 0,
     val phaseFlipped: Boolean = false,
     val keysCollected: Int = 0,
-    val canUndo: Boolean = false,
     val levelStartMs: Long = 0L,
     val lastExitCenterX: Float = 0f,
     val lastExitCenterY: Float = 0f,
@@ -92,7 +83,6 @@ data class GameUiState(
     val isPaused: Boolean = false,
     val isOutOfHearts: Boolean = false,
     val isLevelComplete: Boolean = false,
-    val isSoftLocked: Boolean = false,
     val earnedStars: Int = 0,
     val nativeEngineLabel: String = NativeEngine.version()
 )
@@ -106,7 +96,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _ui = MutableStateFlow(GameUiState())
     val ui: StateFlow<GameUiState> = _ui.asStateFlow()
 
-    private var undoStack: ArrayDeque<BoardSnapshot> = ArrayDeque()
     private var lastMistakeTimeMs: Long = 0L
     private var lastClearTimeMs: Long = 0L
     @Volatile private var isSaveLoaded: Boolean = false
@@ -212,9 +201,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val idSet = sess.remainingArrowIds.toSet()
             val restored = level.arrows.filter { it.id in idSet }
             if (restored.isNotEmpty() && sess.heartsRemaining in 1..3) {
-                undoStack.clear()
                 val now = System.currentTimeMillis()
-                val obsList = sess.dynamicObstacles ?: level.obs
+                val rawObs = sess.dynamicObstacles ?: level.obs
+                val (safe, _) = ArrowEngine.ensurePlayableMove(
+                    restored, rawObs, level.cols, level.rows,
+                    sess.moveCount, sess.phaseFlipped, sess.keysCollected
+                )
                 _ui.update {
                     it.copy(
                         screen = AppScreen.GAMEPLAY,
@@ -222,13 +214,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         isDailyMode = false,
                         isCustomCppMode = false,
                         activeArrows = restored,
-                        activeObstacles = obsList,
-                        moveCount = sess.moveCount,
-                        phaseFlipped = sess.phaseFlipped,
-                        keysCollected = sess.keysCollected,
-                        canUndo = false,
+                        activeObstacles = safe.obs,
+                        moveCount = safe.moveCount,
+                        phaseFlipped = safe.phaseFlipped,
+                        keysCollected = safe.keysCollected,
                         levelStartMs = now,
                         comboCount = 0,
+                        peakCombo = 0,
                         exitingArrows = emptyList(),
                         bursts = emptyList(),
                         blockedAnim = null,
@@ -243,8 +235,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         mistakesMade = sess.mistakesMade,
                         isPaused = false,
                         isOutOfHearts = false,
-                        isLevelComplete = false,
-                        isSoftLocked = false
+                        isLevelComplete = false
                     )
                 }
                 return
@@ -256,8 +247,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun startLevel(levelId: Int) {
         val r = repo ?: return
         val level = r.getLevel(levelId)
-        undoStack.clear()
         val now = System.currentTimeMillis()
+        val (safe, _) = ArrowEngine.ensurePlayableMove(
+            level.arrows, level.obs, level.cols, level.rows, 0, false, 0
+        )
         val newSess = ActiveSessionState(
             levelId = level.id,
             isDaily = false,
@@ -265,10 +258,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             heartsRemaining = 3,
             mistakesMade = 0,
             hintsUsed = 0,
-            moveCount = 0,
-            phaseFlipped = false,
-            keysCollected = 0,
-            dynamicObstacles = level.obs,
+            moveCount = safe.moveCount,
+            phaseFlipped = safe.phaseFlipped,
+            keysCollected = safe.keysCollected,
+            dynamicObstacles = safe.obs,
             mistakedArrowIds = emptySet()
         )
         val updatedSave = _ui.value.save.copy(activeSession = newSess)
@@ -283,11 +276,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 isDailyMode = false,
                 isCustomCppMode = false,
                 activeArrows = level.arrows,
-                activeObstacles = level.obs,
-                moveCount = 0,
-                phaseFlipped = false,
-                keysCollected = 0,
-                canUndo = false,
+                activeObstacles = safe.obs,
+                moveCount = safe.moveCount,
+                phaseFlipped = safe.phaseFlipped,
+                keysCollected = safe.keysCollected,
                 levelStartMs = now,
                 comboCount = 0,
                 peakCombo = 0,
@@ -307,7 +299,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 isPaused = false,
                 isOutOfHearts = false,
                 isLevelComplete = false,
-                isSoftLocked = false,
                 earnedStars = 0
             )
         }
@@ -330,8 +321,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun launchTransientLevel(level: LevelData, isDaily: Boolean, isCustomCpp: Boolean, dateKey: String) {
-        undoStack.clear()
         val now = System.currentTimeMillis()
+        val (safe, _) = ArrowEngine.ensurePlayableMove(
+            level.arrows, level.obs, level.cols, level.rows, 0, false, 0
+        )
         sound.playSwarmWhoosh(_ui.value.save.soundEnabled)
         _ui.update {
             it.copy(
@@ -341,11 +334,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 isCustomCppMode = isCustomCpp,
                 dailyDateKey = dateKey,
                 activeArrows = level.arrows,
-                activeObstacles = level.obs,
-                moveCount = 0,
-                phaseFlipped = false,
-                keysCollected = 0,
-                canUndo = false,
+                activeObstacles = safe.obs,
+                moveCount = safe.moveCount,
+                phaseFlipped = safe.phaseFlipped,
+                keysCollected = safe.keysCollected,
                 levelStartMs = now,
                 comboCount = 0,
                 peakCombo = 0,
@@ -365,49 +357,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 isPaused = false,
                 isOutOfHearts = false,
                 isLevelComplete = false,
-                isSoftLocked = false,
                 earnedStars = 0
-            )
-        }
-    }
-
-    fun undoLastMove() {
-        val st = _ui.value
-        val level = st.currentLevel ?: return
-        if (st.isPaused || st.isOutOfHearts || st.isLevelComplete) return
-        val snap = undoStack.removeLastOrNull() ?: return
-        haptics.onArrowExit(st.save.vibrationEnabled, heavy = false)
-        sound.playUndo(st.save.soundEnabled)
-        val updatedSave = if (!st.isDailyMode && !st.isCustomCppMode) {
-            st.save.copy(
-                activeSession = ActiveSessionState(
-                    levelId = level.id,
-                    isDaily = false,
-                    remainingArrowIds = snap.activeArrows.map { it.id },
-                    heartsRemaining = st.heartsRemaining,
-                    mistakesMade = st.mistakesMade,
-                    hintsUsed = st.hintsUsed,
-                    moveCount = snap.moveCount,
-                    phaseFlipped = snap.phaseFlipped,
-                    keysCollected = snap.keysCollected,
-                    dynamicObstacles = snap.activeObstacles,
-                    mistakedArrowIds = st.mistakedArrowIds
-                )
-            )
-        } else st.save
-        if (!st.isDailyMode && !st.isCustomCppMode) saveManager.save(updatedSave)
-        _ui.update {
-            it.copy(
-                save = updatedSave,
-                activeArrows = snap.activeArrows,
-                activeObstacles = snap.activeObstacles,
-                moveCount = snap.moveCount,
-                phaseFlipped = snap.phaseFlipped,
-                keysCollected = snap.keysCollected,
-                canUndo = undoStack.isNotEmpty(),
-                hintArrowId = null,
-                isSoftLocked = false,
-                comboCount = 0
             )
         }
     }
@@ -425,18 +375,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val now = System.currentTimeMillis()
 
         if (check.isClear) {
-            // Save undo snapshot before applying exit
-            undoStack.addLast(
-                BoardSnapshot(
-                    activeArrows = state.activeArrows,
-                    activeObstacles = state.activeObstacles,
-                    moveCount = state.moveCount,
-                    phaseFlipped = state.phaseFlipped,
-                    keysCollected = state.keysCollected
-                )
-            )
-            if (undoStack.size > 60) undoStack.removeFirst()
-
             val nextCombo = if (now - lastClearTimeMs < 2400L) state.comboCount + 1 else 1
             lastClearTimeMs = now
 
@@ -507,29 +445,29 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         moveCount = delta.moveCount,
                         phaseFlipped = delta.phaseFlipped,
                         keysCollected = delta.keysCollected,
-                        canUndo = false,
                         exitingArrows = newExiting,
                         bursts = newBursts,
                         mistakedArrowIds = emptySet(),
                         hintArrowId = null,
                         inspectedObstacle = null,
                         comboCount = nextCombo,
+                        peakCombo = maxOf(it.peakCombo, nextCombo),
                         lastExitCenterX = headX,
                         lastExitCenterY = headY,
                         lastExitMs = now,
                         isLevelComplete = true,
-                        isSoftLocked = false,
                         earnedStars = stars
                     )
                 }
             } else {
-                // Detect if player soft-locked a stateful puzzle (0 free moves left)
-                val anyFree = remaining.any { a ->
-                    ArrowEngine.checkExitRay(
-                        a, remaining, delta.obs, level.cols, level.rows,
-                        delta.moveCount, delta.phaseFlipped, delta.keysCollected
-                    ).isClear
-                }
+                // Guarantee mathematically that at least ONE arrow can ALWAYS move (zero deadlocks, zero Undo!)
+                val (safeDelta, reliefEvent) = ArrowEngine.ensurePlayableMove(
+                    remaining, delta.obs, level.cols, level.rows,
+                    delta.moveCount, delta.phaseFlipped, delta.keysCollected
+                )
+                val finalBursts = if (reliefEvent != null) {
+                    newBursts + ParticleBurst(reliefEvent.x, reliefEvent.y, reliefEvent.tag, now)
+                } else newBursts
                 val updatedSave = if (!state.isDailyMode && !state.isCustomCppMode) {
                     state.save.copy(
                         activeSession = ActiveSessionState(
@@ -539,10 +477,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             heartsRemaining = state.heartsRemaining,
                             mistakesMade = state.mistakesMade,
                             hintsUsed = state.hintsUsed,
-                            moveCount = delta.moveCount,
-                            phaseFlipped = delta.phaseFlipped,
-                            keysCollected = delta.keysCollected,
-                            dynamicObstacles = delta.obs,
+                            moveCount = safeDelta.moveCount,
+                            phaseFlipped = safeDelta.phaseFlipped,
+                            keysCollected = safeDelta.keysCollected,
+                            dynamicObstacles = safeDelta.obs,
                             mistakedArrowIds = updatedMistaked
                         )
                     )
@@ -553,13 +491,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         save = updatedSave,
                         activeArrows = remaining,
-                        activeObstacles = delta.obs,
-                        moveCount = delta.moveCount,
-                        phaseFlipped = delta.phaseFlipped,
-                        keysCollected = delta.keysCollected,
-                        canUndo = undoStack.isNotEmpty(),
+                        activeObstacles = safeDelta.obs,
+                        moveCount = safeDelta.moveCount,
+                        phaseFlipped = safeDelta.phaseFlipped,
+                        keysCollected = safeDelta.keysCollected,
                         exitingArrows = newExiting,
-                        bursts = newBursts,
+                        bursts = finalBursts,
                         mistakedArrowIds = updatedMistaked,
                         hintArrowId = clearedHint,
                         inspectedObstacle = null,
@@ -567,9 +504,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         peakCombo = maxOf(it.peakCombo, nextCombo),
                         lastExitCenterX = headX,
                         lastExitCenterY = headY,
-                        lastExitMs = now,
-                        isSoftLocked = !anyFree,
-                        toastMessage = if (!anyFree) "Locked state — tap Undo or Restart" else it.toastMessage
+                        lastExitMs = now
                     )
                 }
             }
@@ -654,16 +589,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val level = st.currentLevel ?: return
         if (st.isPaused || st.isOutOfHearts || st.isLevelComplete) return
 
-        val hintId = ArrowEngine.findHintArrowId(
-            level, st.activeArrows, st.activeObstacles,
+        val (safeDelta, reliefEvent) = ArrowEngine.ensurePlayableMove(
+            st.activeArrows, st.activeObstacles, level.cols, level.rows,
             st.moveCount, st.phaseFlipped, st.keysCollected
         )
-        if (hintId == null) {
-            _ui.update { it.copy(isSoftLocked = true, toastMessage = "No free move — tap Undo or Restart") }
-            return
-        }
+        val hintId = ArrowEngine.findHintArrowId(
+            level, st.activeArrows, safeDelta.obs,
+            safeDelta.moveCount, safeDelta.phaseFlipped, safeDelta.keysCollected
+        ) ?: return
+
         val now = System.currentTimeMillis()
         val newHintsUsed = st.hintsUsed + 1
+        val finalBursts = if (reliefEvent != null) {
+            st.bursts + ParticleBurst(reliefEvent.x, reliefEvent.y, reliefEvent.tag, now)
+        } else st.bursts
 
         val updatedSave = if (!st.isDailyMode && !st.isCustomCppMode) {
             st.save.copy(
@@ -674,10 +613,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     heartsRemaining = st.heartsRemaining,
                     mistakesMade = st.mistakesMade,
                     hintsUsed = newHintsUsed,
-                    moveCount = st.moveCount,
-                    phaseFlipped = st.phaseFlipped,
-                    keysCollected = st.keysCollected,
-                    dynamicObstacles = st.activeObstacles,
+                    moveCount = safeDelta.moveCount,
+                    phaseFlipped = safeDelta.phaseFlipped,
+                    keysCollected = safeDelta.keysCollected,
+                    dynamicObstacles = safeDelta.obs,
                     mistakedArrowIds = st.mistakedArrowIds
                 )
             )
@@ -688,6 +627,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update {
             it.copy(
                 save = updatedSave,
+                activeObstacles = safeDelta.obs,
+                moveCount = safeDelta.moveCount,
+                phaseFlipped = safeDelta.phaseFlipped,
+                keysCollected = safeDelta.keysCollected,
+                bursts = finalBursts,
                 hintArrowId = hintId,
                 hintsUsed = newHintsUsed,
                 lastHintUsedMs = now

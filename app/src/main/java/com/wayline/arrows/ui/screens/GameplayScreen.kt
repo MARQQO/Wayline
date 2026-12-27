@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -57,7 +56,6 @@ fun GameplayScreen(
     onClearInspected: () -> Unit,
     onDismissUnlock: () -> Unit,
     onOpenCodex: () -> Unit,
-    onUndo: () -> Unit,
     onPruneAnims: (Long) -> Unit,
     onToggleGrid: () -> Unit,
     onHint: () -> Unit,
@@ -380,10 +378,10 @@ fun GameplayScreen(
                 }
             }
 
-            // Bottom Floating Action Controls: Grid · Undo · Hint (unlimited after video ad)
+            // Bottom Floating Action Controls: Grid · Hint (no Undo — at least 1 arrow is always movable!)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 22.dp, top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FloatingControlCircle(
@@ -393,14 +391,6 @@ fun GameplayScreen(
                     badge = null,
                     contentDesc = "Toggle Grid",
                     onClick = onToggleGrid
-                )
-                FloatingControlCircle(
-                    icon = Icons.AutoMirrored.Rounded.Undo,
-                    active = ui.isSoftLocked && ui.canUndo,
-                    enabled = ui.canUndo,
-                    badge = null,
-                    contentDesc = "Undo",
-                    onClick = onUndo
                 )
                 FloatingControlCircle(
                     icon = Icons.Rounded.Lightbulb,

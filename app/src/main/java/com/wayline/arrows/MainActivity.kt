@@ -51,6 +51,9 @@ class MainActivity : ComponentActivity() {
             var focusYoutubeLiquid by remember { mutableStateOf(false) }
 
             LaunchedEffect(Unit) {
+                if (MarqqoVideoConfig.isInternetAvailable(context)) {
+                    scope.launch { MarqqoVideoConfig.warmUpCache() }
+                }
                 availableUpdate = AppUpdateManager.checkForUpdate(context)
             }
 
@@ -123,7 +126,6 @@ class MainActivity : ComponentActivity() {
                                 onClearInspected = viewModel::clearInspectedObstacle,
                                 onDismissUnlock = viewModel::dismissUnlockBanner,
                                 onOpenCodex = viewModel::openCodex,
-                                onUndo = viewModel::undoLastMove,
                                 onPruneAnims = viewModel::pruneFinishedAnimations,
                                 onToggleGrid = viewModel::toggleGrid,
                                 onHint = {
@@ -134,7 +136,11 @@ class MainActivity : ComponentActivity() {
                                         } else {
                                             isLoadingHintVideo = true
                                             scope.launch {
-                                                val videoId = MarqqoVideoConfig.pickWeightedRandomVideoId()
+                                                val videoId = try {
+                                                    MarqqoVideoConfig.pickWeightedRandomVideoId()
+                                                } catch (_: Exception) {
+                                                    "qRZSZse-zzo"
+                                                }
                                                 isLoadingHintVideo = false
                                                 activeHintVideoId = videoId
                                             }
